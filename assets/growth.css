@@ -66,3 +66,9 @@
 .consent-actions button{font:inherit;font-weight:700;border:1px solid #6d553b;border-radius:8px;padding:10px 15px;cursor:pointer}
 .consent-actions .btn-primary{background:#ffbb58;color:#17110a}
 .consent-actions .btn-ghost{background:#171719;color:#f5f4f2}
+/* Acessibilidade e navegação de conteúdo */
+#conteudo,#segmentos,#faq,#processo,#contato,[id]{scroll-margin-top:100px}
+:focus-visible{outline:3px solid #ffca82;outline-offset:4px}
+.growth-section .faq-box{margin:20px 0 26px}.methodology-link{justify-content:center}.growth-section>.container>.btn-ghost{margin-top:24px}
+.faq-box summary{min-height:44px;cursor:pointer}.faq-box summary:focus-visible{outline-offset:2px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
