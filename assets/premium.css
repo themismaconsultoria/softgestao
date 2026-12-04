@@ -128,8 +128,3 @@ body>footer{background:#0a0a0c;border-color:#29282b;padding:45px 0}.copyright{bo
 .form-note a{text-decoration:underline;text-underline-offset:2px}
 @media(max-width:760px){.visual .glow{width:90%;right:0}.hero-note{line-height:1.5}.product-mock{max-width:100%}}
 @media(max-width:480px){.product-screen{grid-template-columns:52px minmax(0,1fr)}.product-sidebar{padding:14px 5px}.product-main{padding:10px 7px}.product-metric{padding:6px}.product-metric strong{font-size:10px}.product-panel{padding:7px;min-height:120px}.product-panel-title{width:min(100%,88px)}.product-panels{grid-template-columns:1.4fr 1fr}.barset{gap:3px;padding:3px}.product-badge{width:116px}}
-
-/* Acesso aos clientes: separado do contato comercial, com destaque discreto. */
-.nav-links .client-nav-link,.mobile-nav .client-nav-link{color:var(--amber);white-space:nowrap;font-weight:750}
-.nav-links .client-nav-link:hover,.mobile-nav .client-nav-link:hover{color:#fff}
-@media(min-width:901px){.nav-links{gap:clamp(10px,1.25vw,22px)}.nav-actions .phone-link{display:none}}
