@@ -1,8 +1,8 @@
-/* Instrumentação de intenções de contato. Sem ID configurado, nada é transmitido.
-   Configurar ID GA4 aprovado em assets/measurement.js antes de ativar. Nunca enviar PII. */
+/* Intenções de contato da SoftGestão — GA4 somente após consentimento.
+   Nunca enviar dados pessoais nos parâmetros. Medição otimizada desativada no fluxo Web. */
 (()=>{
  'use strict';
- const GA_ID=''; // G-XXXXXXXXXX (somente propriedade autorizada)
+ const GA_ID='G-FCD95YGDGH'; // Propriedade exclusiva SoftGestão — Site oficial
  const enabled=/^G-[A-Z0-9]+$/.test(GA_ID);
  const key='softgestao_analytics_consent';
  const allowed=new Set(['whatsapp_click','lead_form_whatsapp','diagnostico_concluido','diagnostico_whatsapp','phone_click','email_click']);
@@ -24,7 +24,7 @@
    if(!allowed.has(name))return;
    const safe={page_path:location.pathname};
    if(typeof params.solution==='string'&&/^[a-z]{1,30}$/.test(params.solution))safe.solution=params.solution;
-   if(enabled&&started&&consent==='granted'&&typeof window.gtag==='function')window.gtag('event',name,safe);
+   if(enabled&&started&&consent==='granted'&&typeof window.gtag==='function')window.gtag('event',name,{...safe,transport_type:'beacon'});
  }
  window.SoftGestaoMeasure={event};
  document.addEventListener('click',e=>{
@@ -43,7 +43,7 @@
    const choose=e=>{
      const choice=e.target.closest('button[data-choice]')?.dataset.choice;if(!choice)return;
      consent=choice;save(choice);
-     if(choice==='granted'){start();window.gtag?.('consent','update',{analytics_storage:'granted'})}
+     if(choice==='granted'){start()}
      else if(started){window.gtag?.('consent','update',{analytics_storage:'denied'});location.reload()}
      banner.remove();
    };
