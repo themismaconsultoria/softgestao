@@ -238,3 +238,17 @@ Alguns tipos Schema.org podem ser semanticamente válidos sem gerar um resultado
 - Não publique tokens, chaves ou credenciais no HTML.
 - Não publique tokens, chaves, senhas ou credenciais no HTML.
 - Revise periodicamente os links externos e dados de contato publicados.
+
+## Expansão comercial de dezembro de 2026
+
+- Novas páginas: inteligência artificial, aplicativos, sistemas personalizados, CRM, sites profissionais, SEO e gestão de redes sociais.
+- Diagnóstico em `/diagnostico/`: quatro respostas processadas no navegador, nove possíveis recomendações. O visitante decide se abre e envia a mensagem no WhatsApp; não há backend.
+- Central de conteúdos em `/conteudos/`: artigos e guias por necessidade e segmento.
+- Sitemap contém as 19 URLs indexáveis; privacidade permanece noindex. Canonical, metadados, navegação interna e JSON-LD estão presentes.
+- Teste: `node --test tests/diagnostic.test.cjs`.
+
+### Monitoramento e Google (integração externa)
+
+- Search Console: a meta existente de verificação foi mantida. Enviar `https://www.softgestao.com.br/sitemap.xml` na propriedade autorizada e acompanhar indexação, cliques, impressões e consultas. A publicação do XML não equivale a envio no painel nem garante indexação.
+- Conversões: `assets/measurement.js` contém instrumentação de cliques WhatsApp, solicitações por formulário, diagnóstico concluído, clique após diagnóstico, telefone e e-mail. São **intenções de contato**, não vendas nem mensagens efetivamente enviadas. A propriedade GA4 não está configurada; o código não transmite dados sem ID e consentimento. Para ativar, configurar um ID real e autorizado, desabilitar a medição aprimorada de cliques externos, interações com formulários e outros eventos automáticos que possam registrar URLs com consultas ou conteúdo inserido, revisar a política e testar em DebugView. Monitorar os eventos personalizados como eventos-chave, conforme estratégia comercial. Não coletar dados pessoais nas propriedades e parâmetros.
+- Perfil da Empresa no Google: verificar se há contato presencial com clientes durante o horário declarado. Não cadastrar empresa exclusivamente online, não inventar endereço, nem usar endereço virtual inelegível. Não criar conta ou serviço pago sem autorização.

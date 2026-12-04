@@ -48,6 +48,7 @@
     const base=form.dataset.baseMessage||'Olá! Vim pelo site da SoftGestão e quero conversar sobre um projeto.';
     const message=[base,'','Nome: '+data.get('nome'),'WhatsApp: '+data.get('whatsapp'),'E-mail: '+data.get('email'),'Área: '+data.get('area'),'Necessidade: '+data.get('problema')].join('\n');
     const whatsappUrl=`https://wa.me/${WHATSAPP}?text=`+encodeURIComponent(message);
+    window.SoftGestaoMeasure?.event('lead_form_whatsapp');
     if(status){
       status.textContent='Abrindo o WhatsApp oficial da SoftGestão…';
       status.style.color='#77e7ae';
