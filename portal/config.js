@@ -1,3 +1,2 @@
-// O endereço e a chave PUBLICÁVEL do projeto exclusivo SoftGestão serão configurados
-// na ativação. Nunca coloque uma chave de serviço, senha ou token privado aqui.
-window.SOFTGESTAO_CONFIG = Object.freeze({ url: "", publicKey: "" });
+// Chave publicável para navegador; o acesso aos dados depende de autenticação e RLS.
+window.SOFTGESTAO_CONFIG = Object.freeze({ url: "https://iojygqhiwldhrpowpaoy.supabase.co", publicKey: "sb_publishable_D3Wg1G_U5vXBM6CkHj2jvg_-Wgya_0E" });
