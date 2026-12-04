@@ -1,0 +1,130 @@
+/* SoftGestão — identidade premium. Paleta da marca: âmbar, prata e grafite. */
+:root {
+  --navy-950:#0c0c0e;--navy-900:#111113;--navy-850:#171719;--navy-800:#202023;
+  --blue:#ffb449;--blue-2:#e78c19;--blue-soft:#ffd18a;--orange:#ffab36;
+  --text:#f5f4f2;--muted:#bdbbb9;--ink:#f5f4f2;--light:#131315;
+  --line:#303035;--card:#1b1b1e;--container:1240px;
+  --theme:#ffad3e;--theme-soft:#ffd089;--theme-glow:rgba(255,159,40,.13);
+  --amber:#ffb449;--silver:#c6c5c9;--surface:#171719;--surface-raised:#202023;
+}
+html{scroll-padding-top:100px;color-scheme:dark}
+body{background:#0c0c0e;color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+:focus-visible{outline:3px solid var(--amber);outline-offset:4px}
+.container{width:min(calc(100% - 64px),var(--container))}
+.site-header{background:rgba(12,12,14,.94);border-color:#29292d}
+.nav{height:88px;gap:22px}
+.brand{display:inline-flex;align-items:center;gap:10px;font-size:25px;letter-spacing:-1.2px;line-height:1;flex-shrink:0}
+.brand-logo{width:58px;height:58px;object-fit:contain;border-radius:50%;flex:none}
+.brand .brand-word{color:#f4f3f2}.brand .brand-word span{color:var(--amber)}
+.nav-links{color:#d3d2d4;gap:25px;font-size:13px;font-weight:650}
+.nav-links a:hover,.mobile-nav a:hover{color:var(--amber)}
+.nav-actions{gap:14px}.phone-link{color:#d3d2d4;font-size:12px}
+.btn{border-radius:10px;min-height:50px;padding:0 21px;font-weight:750}
+.btn-primary,.solution-hero .btn-primary{background:linear-gradient(115deg,#ffcf7b,#ffae38 55%,#ec8b18);color:#17110a;box-shadow:0 9px 28px rgba(239,145,29,.19)}
+.btn-primary:hover,.solution-hero .btn-primary:hover{background:#ffd28c;color:#17110a;box-shadow:0 12px 35px rgba(239,145,29,.24)}
+.btn-outline{background:transparent;border-color:#5c5140;color:#f5f4f2}
+.btn-outline:hover{background:#241d13;border-color:var(--amber)}
+.btn-ghost,.solution-hero .btn-ghost,.solution-cta .btn-ghost,.crm-actions .btn-secondary{background:#171719;border-color:#464348;color:#f4f3f2}
+.btn-ghost:hover,.crm-actions .btn-secondary:hover{background:#29221a;border-color:var(--amber)}
+.menu-btn{border-color:#49474b}.mobile-nav a{color:#d3d2d4}
+.dark-stage,.solution-stage{background:radial-gradient(ellipse at 78% 20%,#302112 0,transparent 41%),linear-gradient(135deg,#0c0c0e,#151416 65%,#101012)}
+.dark-stage::before,.dark-stage::after,.solution-stage::after{border-color:rgba(255,174,65,.15);box-shadow:none}
+.dark-stage::before{width:1000px;right:-230px;top:140px;transform:rotate(-19deg)}
+.dark-stage::after{right:-300px;top:175px;transform:rotate(-19deg)}
+.hero{padding:76px 0 58px}
+.hero-grid{grid-template-columns:1fr 1fr;gap:50px;min-height:460px}
+.eyebrow,.solution-kicker{background:rgba(255,174,65,.08);color:#ffd08a;border:1px solid #71512b;letter-spacing:.085em;font-size:11px;font-weight:750}
+.eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px #e6a447}
+.hero h1,.solution-hero h1{font-size:clamp(42px,4.4vw,66px);letter-spacing:-.055em;line-height:1.04;margin:23px 0}
+.hero h1 .accent,.solution-hero h1 span{color:var(--amber)}
+.hero-copy{color:#c5c3c1;font-size:18px;line-height:1.7}
+.hero-actions{margin-top:28px}.hero-meta{gap:10px;margin-top:23px}.hero-note{color:#bebbb8;font-size:13px}
+.clock{border-color:#b7b1a8;flex-shrink:0}.clock::before,.clock::after{background:#b7b1a8}
+.price-pill,.solution-hero .price-pill{background:#211c15;border-color:#71512b;color:#e4d9c9}.price-pill strong{color:#ffd08a}.price-note{color:#b1aba5}
+.visual{min-height:460px}.visual-label{position:absolute;top:19px;left:0;font-size:10px;font-weight:750;letter-spacing:.15em;color:#c9c4bb;display:flex;align-items:center;gap:8px;z-index:10}
+.visual-label i{width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 9px #ef9c32}
+.glow{background:radial-gradient(ellipse,rgba(255,155,30,.20),transparent 65%);filter:blur(15px)}
+.laptop{background:#171719;border:1px solid #68666a;border-radius:19px 19px 10px 10px;box-shadow:0 28px 60px #0009;height:350px}
+.screen,.product-screen{background:linear-gradient(160deg,#141416,#1c1c20);color:#efeeeb}
+.side,.product-sidebar{background:#101012;border-color:#383638}
+.side-logo{background:url(softgestao-logo.webp) center/cover;border:0;border-radius:50%;width:25px;height:25px}
+.side-item{color:#bdbbc0}.side-item.active{background:#443019;color:#ffd08a}
+.dot-icon{background:#b8b3ad!important}
+.metric,.panel,.product-metric,.product-panel{background:#232326;border-color:#39373a}
+.metric small,.legend,.phone-stat small,.product-metric small{color:#b0afb2}
+.up,.product-metric em{color:#87d9a8}
+.chart::before{background:repeating-linear-gradient(to bottom,transparent 0 24px,#ffffff12 25px)}
+.donut{background:conic-gradient(#ffac36 0 45%,#a5a5aa 45% 68%,#66646a 68% 100%)}
+.donut::after{background:#232326}
+.base{bottom:42px;background:linear-gradient(#a5a3a6,#363438 55%,#101012)}
+.phone{background:#111113;border-color:#78757a;bottom:35px;box-shadow:0 18px 42px #000b}
+.phone::before{background:#111113}.phone-screen{background:#1b1b1e;color:#f3f1ef}
+.phone-stat{background:#29292d;border-color:#39383d}.phone-more{color:#ffcc84;border-color:#514738}
+.section-title{font-size:clamp(29px,3.2vw,44px);letter-spacing:-.035em;line-height:1.14}
+.needs-wrap{padding:0 0 42px}
+.needs-panel{background:transparent;border:0;box-shadow:none;padding:0}
+.needs-panel .section-title{font-size:26px;text-align:left;margin:0 0 18px}
+.needs-grid{gap:12px}
+.need-card{background:#19191c;border:1px solid #333236;border-radius:14px;grid-template-columns:32px 1fr 12px;gap:10px;padding:17px;min-height:116px}
+.need-card:hover{border-color:#b77d3e;background:#23201b;box-shadow:none}
+.need-card h3{font-size:15px;color:#f3f1ef}.need-card p{color:#bdbab7}
+.need-card .need-icon,.need-card .arrow{color:var(--amber)}
+.need-icon svg,.area-icon svg{width:26px;height:26px}
+.areas,.social-proof,.content-light,.light-section,.solution-cta,.faq-section,.crm-section,.related-links,.trust-strip{background:#111113;color:var(--text);border-color:#2c2c30}
+.areas,.social-proof,.testimonials-section,.process,.content-light,.light-section,.feature-band,.solution-cta,.faq-section,.crm-section{padding:82px 0}
+.section-kicker{display:block;letter-spacing:.16em;color:#e9ab61;font-size:11px;font-weight:800;margin-bottom:12px}
+.areas .section-title{text-align:left;color:var(--text);margin:0 0 28px}
+.area-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.area-card,.proof-card,.benefit,.problem-card,.solution-card,.faq-box,.crm-panel,.crm-feature,.related-link,.trust-item,.solution-cta-panel{background:#1a1a1d;border:1px solid #343337;border-radius:16px;box-shadow:none;color:var(--text)}
+.area-card{display:flex;flex-direction:column;gap:18px;padding:26px 22px;min-height:245px;transition:border-color .2s,transform .2s}
+.area-card:hover{border-color:#946330;transform:translateY(-3px)}
+.area-card .area-icon,.process-icon,.feature-icon{background:#332518;border:1px solid #5f452a;color:#ffbd61;box-shadow:none;border-radius:12px;width:48px;height:48px}
+.area-card h3{color:var(--text);font-size:20px;line-height:1.25;margin-bottom:10px}
+.area-card p{color:#c0bdbb;font-size:14px;line-height:1.65;margin-bottom:15px}
+.area-card .area-link,.breadcrumbs a,.contact-links a,.contact-card-copy .backlink,.form-note a{color:#ffc274}
+.area-card .area-link{font-size:13px;line-height:1.5}
+.area-link:hover,.footer-links a:hover,.related-link:hover{text-decoration:underline;color:#ffd28a}
+.social-proof,.content-light,.related-links,.faq-section{background:#0c0c0e}
+.social-proof-head p,.proof-card p,.testimonials-head p,.feature-head p,.feature-card p,.content-light .lead,.benefit span,.list-clean li,.solution-cta-panel p,.faq-box p,.faq-intro,.crm-panel p,.crm-feature,.related-link span,.trust-item span,.proof-foot,.static-proof-note{color:#c0bdbb}
+.proof-card{padding:26px;min-height:174px}.proof-value{color:#ffba5a;font-size:26px;letter-spacing:-.045em}
+.proof-card h3{font-size:17px}.proof-card p{font-size:14px;line-height:1.65}
+.testimonials-section,.feature-band,.process{background:#151517;border-color:#2f2e31}
+.testimonial-card,.feature-card{background:#1d1d20;border:1px solid #3a383c;box-shadow:none;padding:26px}
+.testimonial-card::before{color:#ffb34b38}
+.testimonial-badge{background:#322619;border-color:#634a2f;color:#ffc274}
+.testimonial-card blockquote{color:#e2dfdc}.testimonial-card footer span{color:#b0adab}
+.process h2{font-size:clamp(29px,3.2vw,44px);text-align:left;letter-spacing:-.04em;margin-bottom:30px}
+.process-grid{gap:23px}.process-step{display:flex;flex-direction:column;gap:15px;border-top:1px solid #5e482d;padding-top:20px}
+.process-step:not(:last-child)::after{color:#a67b45;top:22px;right:1px}
+.process-step h3{font-size:18px}.process-step p{font-size:14px;color:#bdbab7}
+.content-light h2{margin-top:15px}.benefit{padding:23px}.benefit strong{color:#f3f0ed}
+.contact,.solution-contact{background:radial-gradient(ellipse at 15% 0,#332417 0,transparent 50%),#141416;padding:84px 0;border-top:1px solid #4c3824}
+.contact-grid{gap:50px;align-items:start}.contact-copy h2,.contact-card-copy h2{font-size:clamp(33px,4vw,48px);letter-spacing:-.045em;margin:16px 0}
+.contact-copy p,.contact-card-copy p,.form-note{color:#c0bdbb}
+.form-card{background:#1c1c1f;border:1px solid #434044;border-radius:18px;padding:28px}
+.field label{color:#e4e1de}.field input,.field select,.field textarea{background:#121214;border-color:#4b494d;color:#f6f4f2;min-width:0}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--amber)}
+.footer-grid p,.footer-grid a,.copyright{color:#bbb8b8}
+body>footer{background:#0a0a0c;border-color:#29282b;padding:45px 0}.copyright{border-color:#29282b}
+.float-btn:not(.wa){background:#202023;border-color:#555257}.float-btn.wa{background:#25d366}
+.breadcrumbs{color:#b9b5b1}.breadcrumbs span{color:#968f87}
+.solution-hero{padding:45px 0 65px}.product-shell{background:#121214;border-color:#59565b}
+.product-nav-item,.mini-list i{background:#454347}.product-nav-item.active{background:#ffb449}
+.product-title{background:#e1dcd8}.product-pill{background:#76532d}.product-panel-title{background:#9b9690}
+.product-badge{background:#242024;border-color:#88613b}.product-badge span{color:#c4c0bd}
+.trust-item strong,.trust-item.price strong,.faq-price,.crm-price{color:#ffbf6a!important}
+.faq-box details{border-color:#3b393d}.faq-box details[open]{background:#252326}.faq-box summary::after{background:#3a3024;color:#ffc274}
+.list-clean li::before{color:#ffb449}.related-link{color:#f3f1ef}.related-link:hover{background:#242124;border-color:#7d5c36}
+.solution-cta .btn-ghost{color:#f3f1ef}.reveal{opacity:1;transform:none}
+@media(max-width:1100px){.nav-links{gap:15px}.nav-actions .phone-link{display:none}.hero-grid{gap:28px}.area-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.area-card{min-height:0}}
+@media(max-width:900px){.nav-links,.nav-actions{display:none}.menu-btn{display:block}.container{width:min(calc(100% - 40px),var(--container))}.needs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.contact-grid{gap:28px}}
+@media(max-width:760px){.nav{height:76px}.brand-logo{height:48px;width:48px}.brand{font-size:23px}.hero{padding:44px 0 26px}.hero-grid{grid-template-columns:1fr;min-height:0}.hero h1,.solution-hero h1{font-size:clamp(38px,8.8vw,54px)}.hero-copy{font-size:16px}.visual{min-height:350px}.visual-label{top:0;font-size:9px}.laptop{height:285px}.base{bottom:24px}.phone{bottom:15px}.areas,.social-proof,.testimonials-section,.process,.content-light,.light-section,.feature-band,.solution-cta,.faq-section,.crm-section,.contact,.solution-contact{padding:48px 0}.process-grid{grid-template-columns:1fr 1fr}.contact-grid{grid-template-columns:1fr}.form-card{padding:20px}.area-card{padding:21px}.solution-hero{padding:28px 0 40px}.benefit-grid{gap:24px}.contact-links{overflow-wrap:anywhere}.footer-grid{gap:24px}.floating{bottom:18px;right:14px}.hero-meta{flex-direction:column;align-items:flex-start}}
+@media(max-width:480px){.container{width:calc(100% - 32px)}.needs-grid,.area-grid,.process-grid{grid-template-columns:1fr}.hero-actions .btn{width:100%}.visual{min-height:276px}.visual-label{top:0;letter-spacing:.08em}.laptop{height:235px;width:94%;margin-top:16px}.base{bottom:11px}.phone{bottom:7px;width:96px;height:200px}.screen{grid-template-columns:59px 1fr}.side{padding:10px 5px;gap:9px}.side-item{gap:3px;font-size:6px}.dash{padding:10px 6px;gap:6px}.metric{padding:5px}.metric small{font-size:7px;margin-bottom:3px}.dash-grid{grid-template-columns:1.4fr .8fr}.panel{padding:6px}.donut{width:43px;height:43px;margin:10px auto 5px}.donut::after{inset:10px}.legend{font-size:6px;gap:2px}.chart{height:70px}.price-pill{display:flex;flex-wrap:wrap}.phone-screen{padding:22px 7px 7px}.phone-title{margin-bottom:8px}.phone-more{padding:3px;margin-top:4px}.phone-stat{margin-bottom:4px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+/* Small refinements for narrow cards and the original dashboard illustration. */
+.need-card .arrow{width:auto;height:auto;border:0;border-radius:0;font-size:24px;line-height:1}
+.glow{opacity:1}
+.product-mark{background:url(softgestao-logo.webp) center/cover;border-radius:50%}
+.form-note a{text-decoration:underline;text-underline-offset:2px}
+@media(max-width:760px){.visual .glow{width:90%;right:0}.hero-note{line-height:1.5}.product-mock{max-width:100%}}
+@media(max-width:480px){.product-screen{grid-template-columns:52px minmax(0,1fr)}.product-sidebar{padding:14px 5px}.product-main{padding:10px 7px}.product-metric{padding:6px}.product-metric strong{font-size:10px}.product-panel{padding:7px;min-height:120px}.product-panel-title{width:min(100%,88px)}.product-panels{grid-template-columns:1.4fr 1fr}.barset{gap:3px;padding:3px}.product-badge{width:116px}}

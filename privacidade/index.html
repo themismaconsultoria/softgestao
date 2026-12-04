@@ -50,13 +50,16 @@ footer p{color:var(--muted);font-size:12px;margin:0}
 h1{font-size:32px}
 .block{padding:22px 20px}
 }
-</style>
+
+  :root{--navy-950:#0c0c0e;--ink:#f5f4f2;--blue:#ffb74e;--blue-2:#ffd389;--text:#f5f4f2;--muted:#bfc0c3;--line:#302d29;--card:#171719}
+  footer .brand{display:inline-flex}header{background:#0c0c0eeb}.brand{display:inline-flex;align-items:center;gap:10px}.brand-logo{width:50px;height:50px;border-radius:50%;object-fit:contain}.brand-word{color:#f5f4f2}.brand-word span{color:#ffb74e}
+  </style>
 </head>
 <body>
 
 <header>
   <div class="container">
-    <a class="brand" href="../" aria-label="SoftGestão - Página inicial">Soft<span>Gestão</span></a>
+    <a class="brand" href="../" aria-label="SoftGestão - Página inicial"><img class="brand-logo" src="../assets/softgestao-logo.webp" width="58" height="58" alt="" decoding="async"><span class="brand-word">Soft<span>Gestão</span></span></a>
     <a class="back-link" href="../">&larr; Voltar ao site</a>
   </div>
 </header>
@@ -144,7 +147,7 @@ h1{font-size:32px}
 
 <footer>
   <div class="container">
-    <span class="brand">Soft<span style="color:var(--blue)">Gestão</span></span>
+    <span class="brand"><img class="brand-logo" src="../assets/softgestao-logo.webp" width="50" height="50" alt="" decoding="async"><span class="brand-word">Soft<span>Gestão</span></span></span>
     <p>© <span id="year"></span> SoftGestão. Todos os direitos reservados.</p>
   </div>
 </footer>
