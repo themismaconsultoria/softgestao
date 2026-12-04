@@ -15,18 +15,22 @@
  const logo=()=>{const i=el('img');i.src='/assets/softgestao-logo-small.webp';i.alt='SoftGestão';i.width=48;i.height=48;return i;};
  let session=null,member=null, data={},view='Hoje', main, nav, notice, dialog, saving=false;
  let expiryTimer, accessMap=new Map(), accessReady=false;
- const tables={clients:'sg_clients',projects:'sg_projects',finance:'sg_finance',tickets:'sg_tickets',tasks:'sg_tasks',leads:'sg_leads'};
- const sections=admin?['Hoje','Clientes','Projetos','Comercial','Financeiro','Suporte','Agenda']:['Hoje','Meus projetos','Pagamentos','Suporte'];
+ const tables={clients:'sg_clients',projects:'sg_projects',finance:'sg_finance',tickets:'sg_tickets',tasks:'sg_tasks',leads:'sg_leads',proposals:'sg_proposals',contracts:'sg_contracts',expenses:'sg_expenses',recurring:'sg_recurring'};
+ const sections=admin?['Hoje','Clientes','Comercial','Propostas','Contratos','Projetos','Financeiro','Mensalidades','Agenda','Documentos','Suporte','Relatórios','Pendências']:['Hoje','Meus projetos','Pagamentos','Documentos','Suporte'];
  const clientName=id=>data.clients?.find(x=>x.id===id)?.name||'Cliente';
  const clientOptions=()=>data.clients.filter(x=>x.active).map(x=>[x.id,x.name]);
- const statuses={projects:['Planejado','Em andamento','Aguardando cliente','Concluído'],finance:['A receber','Pago','Cancelado'],tickets:['Aberto','Em atendimento','Resolvido'],tasks:['Pendente','Concluída'],leads:['Novo','Em negociação','Proposta enviada','Ganho','Perdido']};
+ const statuses={projects:['Planejado','Em andamento','Aguardando cliente','Concluído'],finance:['A receber','Pago','Cancelado'],tickets:['Aberto','Em atendimento','Resolvido'],tasks:['Pendente','Concluída'],leads:['Novo','Em negociação','Proposta enviada','Ganho','Perdido'],proposals:['Rascunho','Enviada','Aceita','Recusada','Expirada'],contracts:['Em preparação','Aguardando assinatura','Vigente','Encerrado','Cancelado'],expenses:['A pagar','Pago','Cancelado']};
  const cfgFields={
  clients:[['name','Nome do cliente','text',true],['email','E-mail','email'],['phone','WhatsApp','tel'],['active','Ativo','select',true,()=>[['true','Sim'],['false','Não']]]],
  projects:[['client_id','Cliente','select',true,clientOptions],['title','Nome do projeto','text',true],['status','Situação','select',true,()=>statuses.projects],['progress','Progresso (%)','number',true],['due_date','Prazo','date'],['next_step','Próximo passo (visível ao cliente)','textarea']],
  finance:[['client_id','Cliente','select',true,clientOptions],['title','Descrição da cobrança','text',true],['amount','Valor (R$)','number',true],['due_date','Vencimento','date',true],['status','Situação','select',true,()=>statuses.finance]],
  tickets:[['client_id','Cliente','select',true,clientOptions],['title','Assunto','text',true],['message','Mensagem','textarea',true],['status','Situação','select',true,()=>statuses.tickets],['response','Resposta ao cliente','textarea']],
- tasks:[['title','O que precisa fazer?','text',true],['due_date','Data','date'],['priority','Prioridade','select',true,()=>['Normal','Alta']],['status','Situação','select',true,()=>statuses.tasks]],
- leads:[['name','Nome do contato','text',true],['contact','Contato','text'],['service','Serviço de interesse','text'],['status','Etapa','select',true,()=>statuses.leads],['due_date','Data do próximo contato','date'],['next_step','Próxima ação','textarea']]
+ tasks:[['title','O que precisa fazer?','text',true],['category','Tipo','select',true,()=>['Tarefa','Reunião','Entrega','Retorno']],['due_date','Data','date'],['due_time','Horário','time'],['priority','Prioridade','select',true,()=>['Normal','Alta']],['status','Situação','select',true,()=>statuses.tasks]],
+ leads:[['name','Nome do contato','text',true],['contact','Contato','text'],['service','Serviço de interesse','text'],['status','Etapa','select',true,()=>statuses.leads],['due_date','Data do próximo contato','date'],['next_step','Próxima ação','textarea']],
+ proposals:[['name','Empresa ou interessado','text',true],['title','Título da proposta','text',true],['scope','O que será entregue','textarea',true],['exclusions','Fora do escopo','textarea'],['amount','Valor total (R$)','number',true],['payment_terms','Condições de pagamento','textarea'],['due_date','Validade da proposta','date'],['status','Situação','select',true,()=>statuses.proposals]],
+ contracts:[['client_id','Cliente','select',true,clientOptions],['title','Contrato ou serviço','text',true],['start_date','Início','date',true],['due_date','Término','date'],['amount','Valor (R$)','number',true],['status','Situação','select',true,()=>statuses.contracts],['notes','Observações internas','textarea']],
+ expenses:[['title','Descrição','text',true],['category','Categoria','select',true,()=>['Infraestrutura','Marketing','Fornecedores','Tributos','Operacional','Outros']],['amount','Valor (R$)','number',true],['due_date','Vencimento','date',true],['status','Situação','select',true,()=>statuses.expenses]],
+ recurring:[['client_id','Cliente','select',true,clientOptions],['title','Serviço mensal','text',true],['amount','Valor mensal (R$)','number',true],['due_date','Próximo vencimento','date',true],['billing_day','Dia habitual (1–31)','number',true],['active','Ativo','select',true,()=>[['true','Sim'],['false','Não']]]]
  };
  async function req(path,{method='GET',body,token,prefer}={}) {
   const headers={apikey:cfg.publicKey,Accept:'application/json'};
@@ -93,10 +97,14 @@
   if(kind==='projects'){if(admin)detail.append(info('Cliente',clientName(x.client_id)));const p=el('progress');p.max=100;p.value=x.progress;p.setAttribute('aria-label','Progresso: '+x.progress+'%');add(detail,el('span','tag',x.status),add(el('div','progress-label'),el('p','','Progresso'),el('strong','',x.progress+'%')),p,info('Próximo passo',x.next_step),info('Prazo',date(x.due_date)),info('Última atualização',date(x.updated_at)));}
   if(kind==='finance')add(detail,admin?info('Cliente',clientName(x.client_id)):el('p','','Cobrança'),el('strong','',money(x.amount)),info('Vencimento',date(x.due_date)),el('span','tag',x.status==='A receber'&&x.due_date<day()?'Vencido':x.status));
   if(kind==='tickets')add(detail,admin?info('Cliente',clientName(x.client_id)):el('p','','Chamado'),el('span','tag',x.status),info('Mensagem',x.message),info('Resposta',x.response));
-  if(kind==='tasks')add(detail,info('Data',date(x.due_date)),el('span','tag',x.priority+' · '+x.status));
+  if(kind==='tasks')add(detail,info('Tipo',x.category),info('Data',date(x.due_date)+(x.due_time?' · '+x.due_time.slice(0,5):'')),el('span','tag',x.priority+' · '+x.status));
   if(kind==='leads')add(detail,info('Contato',x.contact),info('Serviço',x.service),info('Próxima ação',x.next_step),info('Data',date(x.due_date)),el('span','tag',x.status));
+  if(kind==='proposals')add(detail,info('Interessado',x.name),el('strong','',money(x.amount)),info('Validade',date(x.due_date)),el('span','tag',x.status));
+  if(kind==='contracts')add(detail,info('Cliente',clientName(x.client_id)),info('Início',date(x.start_date)),info('Término',date(x.due_date)),el('strong','',money(x.amount)),el('span','tag',x.status));
+  if(kind==='expenses')add(detail,info('Categoria',x.category),el('strong','',money(x.amount)),info('Vencimento',date(x.due_date)),el('span','tag',x.status));
+  if(kind==='recurring')add(detail,info('Cliente',clientName(x.client_id)),el('strong','',money(x.amount)),info('Próximo vencimento',date(x.due_date)),el('span','tag',x.active?'Ativo':'Pausado'));
   const card=add(el('article','item'),detail);
-  if(admin)card.append(add(el('div','row'),...(kind==='clients'?[button('Gerenciar acesso',()=>manageAccess(x),true)]:[]),button(kind==='projects'?'Atualizar':'Editar',()=>edit(kind,x))));
+  if(admin)card.append(add(el('div','row'),...(kind==='clients'?[button('Gerenciar acesso',()=>manageAccess(x),true),button('Prévia do cliente',()=>previewClient(x))]:[]),...(kind==='proposals'?[button('Gerar PDF',()=>proposalPDF(x),true)]:[]),...(kind==='recurring'&&x.active?[button('Gerar cobrança',()=>generateCharge(x),true)]:[]),button(kind==='projects'?'Atualizar':'Editar',()=>edit(kind,x))));
   return card;
  }
  function today(){
@@ -106,15 +114,21 @@
   const pending=data.tasks.filter(x=>x.status==='Pendente'),open=data.tickets.filter(x=>x.status!=='Resolvido'),receivables=data.finance.filter(x=>x.status==='A receber'),overdue=receivables.filter(x=>x.due_date<day());
   const cards=add(el('div','cards'),metric('Clientes ativos',data.clients.filter(x=>x.active).length,'Carteira atual'),metric('Projetos em andamento',data.projects.filter(x=>x.status==='Em andamento').length,'Acompanhe o progresso'),metric('A receber',money(receivables.reduce((s,x)=>s+Number(x.amount),0)),overdue.length+' cobrança(s) vencida(s)'),metric('Suporte em aberto',open.length,'Solicitações a responder'));
   const urgent=pending.filter(x=>x.priority==='Alta'||(x.due_date&&x.due_date<=day())).sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999'));
-  return [add(el('section','welcome'),add(el('div'),el('p','tag','CENTRAL DE COMANDO'),el('h2','','Sua empresa, em ordem.'),el('p','muted','Comece pelas ações rápidas. Suas prioridades, clientes e valores em uma única tela.')),button('Gerenciar acessos',()=>change('Clientes'),true)),box('Ações rápidas',add(el('div','row'),button('+ Cliente',()=>edit('clients'),true),button('+ Projeto',()=>edit('projects')),button('+ Cobrança',()=>edit('finance')),button('+ Tarefa',()=>edit('tasks')))),cards,...(accessReady?[chart('Acessos dos clientes',[['Sem acesso',data.clients.filter(x=>x.active&&!accessMap.has(x.id)).length],['Primeiro acesso pendente',data.clients.filter(x=>x.active&&accessMap.get(x.id)?.must_change_password).length],['Liberados',data.clients.filter(x=>x.active&&accessMap.has(x.id)&&!accessMap.get(x.id).must_change_password).length],['Bloqueados',data.clients.filter(x=>!x.active).length]])]:[]),add(el('div','grid'),chart('Situação dos projetos',statuses.projects.map(s=>[s,data.projects.filter(x=>x.status===s).length])),chart('Funil comercial',statuses.leads.map(s=>[s,data.leads.filter(x=>x.status===s).length]))),add(el('div','grid'),chart('Cobranças por situação',statuses.finance.map(s=>[s,data.finance.filter(x=>x.status===s).length])),box('Próximos contatos',list(data.leads.filter(x=>!['Ganho','Perdido'].includes(x.status)&&x.due_date&&x.due_date<=day()),'Nenhum contato pendente para hoje.',x=>item('leads',x)))),box('Prioridades de hoje',list(urgent,'Nenhuma tarefa urgente ou vencida.',x=>item('tasks',x)),list(overdue,'Nenhuma cobrança vencida.',x=>item('finance',x)),list(open,'Nenhum chamado aguardando.',x=>item('tickets',x)))];
+  return [add(el('section','welcome'),add(el('div'),el('p','tag','CENTRAL DE COMANDO'),el('h2','','Sua empresa, em ordem.'),el('p','muted','Comece pelas ações rápidas. Suas prioridades, clientes e valores em uma única tela.')),button('Gerenciar acessos',()=>change('Clientes'),true)),box('Ações rápidas',add(el('div','row'),button('+ Cliente',()=>edit('clients'),true),button('+ Projeto',()=>edit('projects')),button('+ Cobrança',()=>edit('finance')),button('+ Tarefa',()=>edit('tasks')),button('+ Proposta',()=>edit('proposals')),button('Ver pendências',()=>change('Pendências')))),cards,...(accessReady?[chart('Acessos dos clientes',[['Sem acesso',data.clients.filter(x=>x.active&&!accessMap.has(x.id)).length],['Primeiro acesso pendente',data.clients.filter(x=>x.active&&accessMap.get(x.id)?.must_change_password).length],['Liberados',data.clients.filter(x=>x.active&&accessMap.has(x.id)&&!accessMap.get(x.id).must_change_password).length],['Bloqueados',data.clients.filter(x=>!x.active).length]])]:[]),add(el('div','grid'),chart('Situação dos projetos',statuses.projects.map(s=>[s,data.projects.filter(x=>x.status===s).length])),chart('Funil comercial',statuses.leads.map(s=>[s,data.leads.filter(x=>x.status===s).length]))),add(el('div','grid'),chart('Cobranças por situação',statuses.finance.map(s=>[s,data.finance.filter(x=>x.status===s).length])),box('Próximos contatos',list(data.leads.filter(x=>!['Ganho','Perdido'].includes(x.status)&&x.due_date&&x.due_date<=day()),'Nenhum contato pendente para hoje.',x=>item('leads',x)))),box('Prioridades de hoje',list(urgent,'Nenhuma tarefa urgente ou vencida.',x=>item('tasks',x)),list(overdue,'Nenhuma cobrança vencida.',x=>item('finance',x)),list(open,'Nenhum chamado aguardando.',x=>item('tickets',x)))];
  }
- const pages={'Clientes':['clients','Novo cliente','Cadastro e contatos em um só lugar.'],'Projetos':['projects','Novo projeto','Atualize uma vez e o cliente vê o andamento.'],'Comercial':['leads','Novo contato','Leads, propostas e próximas ações.'],'Financeiro':['finance','Nova cobrança','Acompanhe valores e vencimentos, sem duplicar trabalho.'],'Suporte':['tickets','Novo chamado','Solicitações e respostas.'],'Agenda':['tasks','Nova tarefa','Organize os próximos passos.'],'Meus projetos':['projects',null,'Veja os prazos e próximos passos.'],'Pagamentos':['finance',null,'Consulte suas cobranças e pagamentos.']};
+ const pages={'Clientes':['clients','Novo cliente','Cadastro e contatos em um só lugar.'],'Projetos':['projects','Novo projeto','Atualize uma vez e o cliente vê o andamento.'],'Comercial':['leads','Novo contato','Leads, propostas e próximas ações.'],'Financeiro':['finance','Nova cobrança','Acompanhe valores e vencimentos, sem duplicar trabalho.'],'Suporte':['tickets','Novo chamado','Solicitações e respostas.'],'Agenda':['tasks','Nova tarefa','Organize os próximos passos.'],'Meus projetos':['projects',null,'Veja os prazos e próximos passos.'],'Pagamentos':['finance',null,'Consulte suas cobranças e pagamentos.'],'Propostas':['proposals','Nova proposta','Crie orçamentos profissionais e gere o PDF sem sair do painel.'],'Contratos':['contracts','Novo contrato','Registre vigências, valores e situação de assinatura.'],'Mensalidades':['recurring','Novo serviço mensal','Gere cobranças mensais sem duplicar o vencimento.'],'Documentos':[null,null,'Compartilhe arquivos com segurança.'],'Relatórios':[null,null,'Veja receitas, despesas e desempenho comercial.'],'Pendências':[null,null,'Prazos e ações que precisam da sua atenção.']};
  function change(v){view=v;render();main.focus();}
  function render(msg=''){
   main.replaceChildren();Array.from(nav.children).forEach(b=>{if(b.textContent===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   const row=el('header','top');add(row,add(el('div'),el('p','tag',admin?'GESTÃO SOFTGESTÃO':'SEU ATENDIMENTO'),el('h1','',view==='Hoje'?(admin?'Visão geral de hoje':'Visão geral'):view),el('p','muted',view==='Hoje'?(admin?'Tudo o que importa, em um só lugar.':'Informações atualizadas pela equipe.'):pages[view][2])),button('Atualizar dados',async()=>{try{await reload();render('Dados atualizados.');}catch(e){show(e.message,true);}}));
   notice=el('p','notice',msg);notice.setAttribute('role','status');add(main,row,notice);
   if(view==='Hoje'){main.append(...today());return;}
+  if(view==='Documentos'){documentsView();return;}
+  if(admin&&view==='Comercial'){kanban();return;}
+  if(admin&&view==='Financeiro'){financeView();return;}
+  if(admin&&view==='Relatórios'){reportsView();return;}
+  if(admin&&view==='Pendências'){pendingView();return;}
+  if(admin&&view==='Agenda'){calendarView();return;}
   if(admin&&view==='Clientes')main.append(box('Como liberar o painel do cliente',el('p','muted','1. Cadastre nome e e-mail. 2. Clique em Gerenciar acesso e gere a senha inicial. 3. Envie os dados diretamente ao cliente. Ele definirá a própria senha ao entrar.')));
   const [kind,label]=pages[view];const header=el('div','row');if(label&&(admin||kind==='tickets'))header.append(button('+ '+label,()=>edit(kind),true));
   const search=el('input','search');search.type='search';search.placeholder='Buscar por nome ou assunto';search.setAttribute('aria-label','Buscar registros');const results=el('div');const draw=()=>{const q=search.value.toLocaleLowerCase('pt-BR');results.replaceChildren(list(data[kind].filter(x=>[x.name,x.title,x.status,admin&&x.client_id?clientName(x.client_id):''].filter(Boolean).join(' ').toLocaleLowerCase('pt-BR').includes(q)),'Nenhum registro encontrado.',x=>item(kind,x)));};search.addEventListener('input',draw);draw();main.append(box('Registros',header,search,results));
@@ -122,14 +136,14 @@
  function show(text,error=false){notice.textContent=text;notice.className='notice'+(error?' error':'');}
  function edit(kind,record=null){
   if(!admin&&kind!=='tickets')return;
-  if(admin&&['projects','finance','tickets'].includes(kind)&&!clientOptions().length&&!record){show('Cadastre um cliente ativo primeiro.',true);change('Clientes');show('Cadastre um cliente ativo primeiro.');return;}
+  if(admin&&['projects','finance','tickets','contracts','recurring'].includes(kind)&&!clientOptions().length&&!record){show('Cadastre um cliente ativo primeiro.',true);change('Clientes');show('Cadastre um cliente ativo primeiro.');return;}
   dialog.replaceChildren();const heading=el('h2','',record?'Editar registro':'Novo registro');heading.id='dialog-title';dialog.setAttribute('aria-labelledby',heading.id);
   const form=el('form'),grid=el('div','form-grid'),error=el('p','notice error');error.setAttribute('role','alert');
   const fields=(!admin?cfgFields.tickets.filter(f=>['title','message'].includes(f[0])):cfgFields[kind]);const controls={};
   for(const [name,label,type,required,options] of fields){
    const input=el(type==='select'?'select':type==='textarea'?'textarea':'input');if(input.tagName==='INPUT')input.type=type;
    input.required=!!required;input.name=name; if(type==='select'){for(const opt of options()){const pair=Array.isArray(opt)?opt:[opt,opt];const o=el('option','',pair[1]);o.value=pair[0];input.append(o);}if(record&&name==='client_id'&&!clientOptions().some(x=>x[0]===record.client_id)){const o=el('option','',clientName(record.client_id)+' (inativo)');o.value=record.client_id;input.append(o);}}
-   if(type==='number'){input.min='0';input.step=name==='amount'?'0.01':'1';input.max=name==='progress'?'100':'9999999999.99';input.value='0';}
+   if(type==='number'){input.min='0';input.step=name==='amount'?'0.01':'1';input.max=name==='progress'?'100':name==='billing_day'?'31':'9999999999.99';input.value=name==='billing_day'?'1':'0';if(name==='billing_day')input.min='1';}
    if(type==='text')input.maxLength=160;if(type==='textarea')input.maxLength=3000;
    if(record&&record[name]!==null&&record[name]!==undefined)input.value=String(record[name]);
    if(!record&&name==='active')input.value='true';controls[name]=input;grid.append(add(el('label','field'+(type==='textarea'?' wide':'')),el('span','',label),input));
@@ -144,6 +158,101 @@
    try{const saved=await req('/rest/v1/'+tables[kind]+(record?'?id=eq.'+encodeURIComponent(record.id):''),{method:record?'PATCH':'POST',body:payload,prefer:kind==='clients'&&!record?'return=representation':'return=minimal'});dialog.close();try{await reload();if(kind==='clients'&&!record){view='Clientes';render('Cliente cadastrado. Agora você pode liberar o acesso.');if(saved?.[0]?.email)manageAccess(saved[0]);}else render('Registro salvo com sucesso.');}catch{show('Registro salvo. Atualize os dados para visualizá-lo.',true);}}
    catch(e){error.textContent=e.message;}finally{saving=false;save.disabled=false;cancel.disabled=false;save.textContent='Salvar';}
   });dialog.showModal();
+ }
+ // Gestão comercial e financeira: ações explícitas, sem envio de mensagens ou processamento bancário.
+ function kanban(){
+  const q=el('input','search');q.type='search';q.placeholder='Buscar oportunidade';q.setAttribute('aria-label','Buscar oportunidade');
+  const board=el('div','kanban');const redraw=()=>{board.replaceChildren();for(const status of statuses.leads){
+   const leads=data.leads.filter(x=>x.status===status&&[x.name,x.contact,x.service].join(' ').toLowerCase().includes(q.value.toLowerCase()));
+   const col=add(el('section','kanban-col'),add(el('div','kanban-head'),el('h2','',status),el('span','tag',String(leads.length))));
+   for(const x of leads){const selection=el('select');selection.setAttribute('aria-label','Etapa de '+x.name);
+    for(const st of statuses.leads){const opt=el('option','',st);opt.value=st;selection.append(opt);}selection.value=x.status;
+    const move=button('Mover',async()=>{if(selection.value===x.status)return;move.disabled=true;try{await req('/rest/v1/sg_leads?id=eq.'+x.id,{method:'PATCH',body:{status:selection.value},prefer:'return=minimal'});await reload();render('Oportunidade atualizada.');}catch(e){show(e.message,true);}finally{move.disabled=false;}});
+    col.append(add(el('article','kanban-card'),el('h3','',x.name),info('Serviço',x.service),info('Próximo passo',x.next_step),info('Retorno',date(x.due_date)),selection,add(el('div','row'),move,button('Editar',()=>edit('leads',x)))));}
+   if(!leads.length)col.append(el('p','empty','Sem oportunidades'));
+   board.append(col);
+  }};
+  q.addEventListener('input',redraw);redraw();main.append(box('Funil de vendas',add(el('div','row'),button('+ Nova oportunidade',()=>edit('leads'),true),q),el('p','muted','Selecione a próxima etapa e clique em Mover.'),board));
+ }
+ function proposalPDF(x){
+  // Apenas dados da proposta selecionada. Imprimir/Salvar como PDF não envia nada.
+  document.getElementById('proposal-print')?.remove();
+  const sheet=el('section','proposal-print');sheet.id='proposal-print';
+  const heading=add(el('header','print-header'),logo(),add(el('div'),el('h2','','SoftGestão'),el('p','','Sistemas e automações sob medida')));
+  add(sheet,heading,el('p','print-kicker','PROPOSTA COMERCIAL • '+x.id.slice(0,8).toUpperCase()),el('h1','',x.title),info('Preparada para',x.name),info('Emissão',date(x.created_at)),info('Validade',date(x.due_date)));
+  for(const [title,value] of [['Escopo e entregas',x.scope],['Fora do escopo',x.exclusions],['Investimento total',money(x.amount)],['Condições de pagamento',x.payment_terms]]){
+    if(value)add(sheet,el('h2','',title),el('p','print-text',value));
+  }
+  add(sheet,el('p','print-footer','SoftGestão • www.softgestao.com.br • comercial.softgestao@gmail.com • (11) 97727-8197'));
+  document.body.append(sheet);window.addEventListener('afterprint',()=>sheet.remove(),{once:true});window.print();
+ }
+ async function generateCharge(x){
+  if(!confirm('Gerar cobrança de '+money(x.amount)+' com vencimento em '+date(x.due_date)+'? Nenhum pagamento será processado.'))return;
+  if(saving)return;saving=true;try{await req('/rest/v1/rpc/sg_generate_monthly_charge',{method:'POST',body:{p_recurring_id:x.id,p_due:x.due_date}});await reload();render('Cobrança registrada e próximo vencimento atualizado.');}catch(e){show(e.message,true);}finally{saving=false;}
+ }
+ const sum=rows=>rows.reduce((n,x)=>n+Number(x.amount||0),0);
+ function financialMetrics(){
+  const income=sum(data.finance.filter(x=>x.status==='Pago')),expense=sum(data.expenses.filter(x=>x.status==='Pago'));
+  return add(el('div','cards'),metric('Recebido',money(income),'Registros pagos'),metric('Despesas pagas',money(expense),'Registros pagos'),metric('Saldo registrado',money(income-expense),'Recebido menos despesas pagas'),metric('A receber',money(sum(data.finance.filter(x=>x.status==='A receber'))),'Cobranças pendentes'));
+ }
+ function financeView(){
+  main.append(financialMetrics(),box('Receitas e cobranças',button('+ Nova cobrança',()=>edit('finance'),true),list(data.finance,'Nenhuma cobrança registrada.',x=>item('finance',x))),box('Despesas',button('+ Nova despesa',()=>edit('expenses'),true),list(data.expenses,'Nenhuma despesa cadastrada.',x=>item('expenses',x))));
+ }
+ function valueChart(title,rows){const b=box(title),max=Math.max(1,...rows.map(x=>x[1]));for(const [label,value] of rows){const bar=el('progress');bar.value=value;bar.max=max;bar.setAttribute('aria-label',label+': '+money(value));b.append(add(el('div','value-chart'),el('span','',label),bar,el('strong','',money(value))));}return b;}
+ function reportsView(){
+  const month=el('input');month.type='month';month.value=day().slice(0,7);month.setAttribute('aria-label','Mês dos vencimentos');
+  const report=el('div');const draw=()=>{const m=month.value;const f=data.finance.filter(x=>x.due_date.startsWith(m)),e=data.expenses.filter(x=>x.due_date.startsWith(m));report.replaceChildren(add(el('div','cards'),metric('Receitas pagas',money(sum(f.filter(x=>x.status==='Pago'))),'Por vencimento no mês'),metric('Despesas pagas',money(sum(e.filter(x=>x.status==='Pago'))),'Por vencimento no mês'),metric('A receber',money(sum(f.filter(x=>x.status==='A receber'))),'Por vencimento no mês'),metric('A pagar',money(sum(e.filter(x=>x.status==='A pagar'))),'Por vencimento no mês')),valueChart('Comparativo financeiro por vencimento',[['Recebidas',sum(f.filter(x=>x.status==='Pago'))],['A receber',sum(f.filter(x=>x.status==='A receber'))],['Despesas pagas',sum(e.filter(x=>x.status==='Pago'))],['A pagar',sum(e.filter(x=>x.status==='A pagar'))]]));};
+  month.addEventListener('change',draw);draw();main.append(box('Período do relatório',month,el('p','muted','Relatório gerencial por vencimento; não substitui extrato bancário ou contabilidade.'),report),chart('Funil comercial',statuses.leads.map(s=>[s,data.leads.filter(x=>x.status===s).length])),chart('Propostas',statuses.proposals.map(s=>[s,data.proposals.filter(x=>x.status===s).length])),chart('Projetos',statuses.projects.map(s=>[s,data.projects.filter(x=>x.status===s).length])));
+ }
+ function agendaEntries(){
+  const entries=[];for(const [kind,label] of [['tasks','Agenda'],['projects','Projeto'],['finance','Cobrança'],['expenses','Despesa'],['leads','Retorno'],['contracts','Contrato'],['proposals','Proposta'],['recurring','Mensalidade']]){
+    for(const x of data[kind]||[]){if(x.due_date&&!['Concluído','Concluída','Pago','Cancelado','Encerrado','Recusada','Aceita','Ganho','Perdido','Expirada'].includes(x.status)&&x.active!==false)entries.push({kind,label,x,day:x.due_date});}
+  }return entries.sort((a,b)=>a.day.localeCompare(b.day)||(a.x.due_time||'').localeCompare(b.x.due_time||''));
+ }
+ function calendarView(){
+  const picker=el('input');picker.type='month';picker.value=day().slice(0,7);picker.setAttribute('aria-label','Mês da agenda');const panel=el('div');const draw=()=>{
+   const m=picker.value;if(!m)return;const [y,mo]=m.split('-').map(Number);const calendar=el('div','calendar');for(const wd of ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'])calendar.append(el('strong','weekday',wd));
+   for(let i=0;i<new Date(y,mo-1,1).getDay();i++)calendar.append(el('div','calendar-spacer'));
+   const events=agendaEntries().filter(a=>a.day.startsWith(m));for(let d=1;d<=new Date(y,mo,0).getDate();d++){const dt=m+'-'+String(d).padStart(2,'0');const list=events.filter(e=>e.day===dt);const cell=add(el('div','calendar-day'+(dt===day()?' current':'')),el('strong','',String(d)));for(const e of list)cell.append(button(e.label+': '+(e.x.title||e.x.name),()=>edit(e.kind,e.x)));calendar.append(cell);}
+   panel.replaceChildren(calendar,box('Compromissos do mês',list(events,'Nenhum compromisso registrado.',e=>add(el('article','item'),add(el('div'),el('h3','',e.x.title||e.x.name),info('Data',date(e.day)),info('Tipo',e.label)),button('Abrir',()=>edit(e.kind,e.x))))));
+  };picker.addEventListener('change',draw);draw();main.append(box('Calendário',add(el('div','row'),button('+ Compromisso',()=>edit('tasks'),true),picker),panel));
+ }
+ function pendingView(){
+  const today=day(),limit=new Date(Date.now()+7*86400000).toISOString().slice(0,10);const due=agendaEntries().filter(a=>a.day<=limit);
+  main.append(box('Vencidos ou para os próximos 7 dias',list(due,'Tudo em dia!',e=>add(el('article','item'),add(el('div'),el('h3','',e.x.title||e.x.name),info('Data',date(e.day)),el('span','tag '+(e.day<today?'bad':'warn'),e.day<today?'Vencido':e.label)),button('Resolver',()=>edit(e.kind,e.x))))),box('Chamados aguardando',list(data.tickets.filter(x=>x.status!=='Resolvido'),'Nenhum chamado.',x=>item('tickets',x))),box('Acessos pendentes',list(data.clients.filter(x=>x.active&&accessReady&&accessMap.get(x.id)?.must_change_password),'Sem primeiros acessos pendentes.',x=>item('clients',x))));
+ }
+ function previewClient(client){
+  dialog.replaceChildren();const title=el('h2','','Prévia de '+client.name);title.id='preview-title';dialog.setAttribute('aria-labelledby',title.id);
+  add(dialog,title,el('p','muted','Visualização administrativa somente leitura. Não entra na conta do cliente nem altera permissões.'),box('Projetos',list(data.projects.filter(x=>x.client_id===client.id),'Nenhum projeto.',x=>add(el('article','item'),add(el('div'),el('h3','',x.title),info('Situação',x.status),info('Progresso',x.progress+'%'),info('Prazo',date(x.due_date)),info('Próximo passo',x.next_step))))),box('Pagamentos',list(data.finance.filter(x=>x.client_id===client.id),'Nenhuma cobrança.',x=>add(el('article','item'),add(el('div'),el('h3','',x.title),info('Valor',money(x.amount)),info('Vencimento',date(x.due_date)),info('Situação',x.status))))),box('Suporte',list(data.tickets.filter(x=>x.client_id===client.id),'Nenhum chamado.',x=>add(el('article','item'),add(el('div'),el('h3','',x.title),info('Situação',x.status),info('Resposta',x.response))))),button('Fechar',()=>dialog.close(),true));dialog.showModal();
+ }
+ const docBucket='sg-private-documents';
+ const allowedFiles=new Set(['application/pdf','image/png','image/jpeg','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+ const filePath=(cid,name)=>[cid,name].map(encodeURIComponent).join('/');
+ async function storageFetch(path,options={}){
+  if(!session?.access_token)throw Error('Entre novamente.');const headers={apikey:cfg.publicKey,Authorization:'Bearer '+session.access_token,...options.headers};
+  const r=await fetch(cfg.url+'/storage/v1/'+path,{...options,headers,cache:'no-store',credentials:'omit'});if(!r.ok)throw Error('Não foi possível acessar o arquivo. Confira a permissão e o limite de tamanho.');return r;
+ }
+ function documentsView(){
+  const selector=el('select');selector.setAttribute('aria-label','Cliente dos documentos');const area=el('div'),status=el('p','notice');status.setAttribute('role','status');
+  const clients=admin?data.clients.filter(c=>c.active):data.clients;
+  if(!clients.length){main.append(box('Documentos',el('p','empty','Nenhum cliente ativo.')));return;}
+  for(const c of clients){const o=el('option','',c.name);o.value=c.id;selector.append(o);}
+  const file=el('input');file.type='file';file.accept='.pdf,.png,.jpg,.jpeg,.docx,.xlsx';file.setAttribute('aria-label','Selecionar documento');
+  let loadVersion=0;const draw=async()=>{const version=++loadVersion,cid=selector.value;area.replaceChildren(el('p','muted','Carregando documentos…'));try{
+   let files=[];for(let offset=0;;offset+=100){const r=await storageFetch('object/list/'+docBucket,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefix:cid,limit:100,offset,sortBy:{column:'created_at',order:'desc'}})});const rows=await r.json();files.push(...rows);if(rows.length<100)break;}if(version!==loadVersion)return;
+   area.replaceChildren(list(files.filter(f=>f.id&&f.name),'Ainda não há documentos.',f=>{
+    const display=f.name.split('--').slice(1).join('--')||f.name;const download=button('Baixar',async()=>{download.disabled=true;try{const r=await storageFetch('object/authenticated/'+docBucket+'/'+filePath(cid,f.name));const blob=await r.blob();const href=URL.createObjectURL(blob),a=el('a');a.href=href;a.download=display;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),1000);}catch(e){status.textContent=e.message;}finally{download.disabled=false;}});
+    return add(el('article','item'),add(el('div'),el('h3','',display),info('Enviado',date(f.created_at))),download);
+   }));
+  }catch(e){if(version===loadVersion)area.replaceChildren(el('p','notice error',e.message));}};
+  const upload=button('Enviar documento',async()=>{const f=file.files?.[0],cid=selector.value;if(!f||!allowedFiles.has(f.type)||f.size>6291456||f.size===0){status.textContent='Selecione PDF, JPG, PNG, DOCX ou XLSX de até 6 MB.';return;}
+   upload.disabled=true;selector.disabled=true;status.textContent='Enviando arquivo…';try{
+    const name=crypto.randomUUID()+'--'+f.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]/g,'-').slice(-120);
+    await storageFetch('object/'+docBucket+'/'+filePath(cid,name),{method:'POST',body:f,headers:{'Content-Type':f.type,'x-upsert':'false'}});
+    file.value='';status.textContent='Documento enviado com segurança.';await draw();
+   }catch(e){status.textContent=e.message;}finally{upload.disabled=false;selector.disabled=false;}
+  },true);
+  selector.addEventListener('change',draw);main.append(box('Arquivos privados',...(admin?[add(el('label','field'),el('span','','Cliente'),selector)]:[]),el('p','muted','PDF, DOCX, XLSX, JPG ou PNG até 6 MB por arquivo. Somente o cliente vinculado e a administração podem acessar.'),add(el('div','row'),file,upload),status,area));draw();
  }
  async function accessRequest(action,fields={}){return req('/functions/v1/client-access',{method:'POST',body:{action,...fields}});}
  function manageAccess(client){
