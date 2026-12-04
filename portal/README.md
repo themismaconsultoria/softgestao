@@ -1,18 +1,10 @@
 # SoftGestão — painéis privados
 
-## Fluxo pensado para o dia a dia
-- **/admin/** → Hoje: ações rápidas, indicadores, situação dos projetos, funil comercial, tarefas urgentes, cobranças vencidas e chamados. Demais áreas no menu.
-- **/cliente/** → Hoje: projetos, próximos passos, prazos, pagamentos e suporte.
-- O administrador atualiza dados uma vez; o cliente vê somente os próprios registros. Não há dados demonstrativos nem login fictício.
-- Cadastro de clientes não cria automaticamente uma conta de autenticação.
+- **/admin/**: administração de clientes, projetos, cobranças, suporte, comercial e agenda.
+- **/cliente/**: apenas os projetos, pagamentos e chamados daquele cliente.
+- Cadastre o cliente com nome e e-mail, selecione Gerenciar acesso e Liberar acesso. Copie os dados iniciais e entregue-os por um canal seguro. A senha é temporária e exige troca no primeiro acesso.
+- Redefinir senha gera nova credencial inicial. Bloquear o cliente revoga acesso aos registros protegidos; reativar restaura o acesso.
+- O painel não envia e-mail automaticamente nem processa pagamentos. Os valores e prazos são registros informados pelo administrador.
 
-## Ativação (ainda não realizada)
-1. Criar um projeto Supabase exclusivo SoftGestão na organização indicada pela proprietária, sem contratar serviços adicionais sem autorização.
-2. Revisar e aplicar a migration de `supabase/migrations`. Não aplicar nas bases de outros negócios.
-3. Desativar cadastro público e configurar confirmação/entrega de e-mail, política de senhas e MFA para administração antes de disponibilizar credenciais reais. Criar a primeira conta no Auth, com senha definida pela proprietária; associar o UUID verificado em `sg_members` por SQL administrativo (role 'admin', client_id null).
-4. Para um cliente: cadastrar no painel; criar/convidar seu usuário pelo Auth; associar o UUID desse usuário ao UUID do cliente correto em `sg_members` (role 'client'). Conferir identidade e vínculo; não compartilhar senhas. O acesso pode ser revogado desativando o cliente ou removendo o vínculo no banco.
-5. Configurar somente a URL e chave publicável de projeto em `portal/config.js`. Nunca usar service_role ou chave secreta no repositório.
-6. Testar login, isolamento entre dois clientes, rejeição de usuário sem vínculo, impossibilidade de modificar role, e visibilidade de projetos, cobranças e chamados. Verificar alterações pelo admin, sessão expirada, logout e desativação de cliente. Aplicar controles de auditoria, backups e privacidade.
-7. Após testes de segurança e validação, publicar a versão; manter as rotas privadas fora do sitemap.
-
-O painel não processa pagamentos nem emite cobranças bancárias: registra valores, prazos e situação informados pelo administrador. Contratos, arquivos, recorrências, auditoria avançada e convites automáticos são possíveis evoluções. A sessão é mantida apenas em memória, e não se grava conteúdo privado no navegador. A prévia sem backend exibe somente a página de acesso indisponível.
+## Backend
+O projeto Supabase exclusivo SoftGestão utiliza as migrations em `supabase/migrations` e a função `supabase/functions/client-access/index.ts`. A função autentica o usuário no Auth, verifica o papel no banco e usa a chave de serviço somente no servidor. A verificação JWT legada no gateway fica desativada porque a função valida o JWT do usuário diretamente no Auth. O cadastro público está desativado. O arquivo `portal/config.js` contém somente a URL e a chave publicável. Nunca adicionar chaves privadas ao repositório.
