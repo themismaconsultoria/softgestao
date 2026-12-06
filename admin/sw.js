@@ -10,7 +10,7 @@ self.addEventListener('push', event => {
  const id = typeof data.id === 'string' && /^[a-f0-9-]{36}$/i.test(data.id) ? data.id : null;
  event.waitUntil(self.registration.showNotification('SoftGestão · '+kinds[kind], {
   body:'Abra a central de alertas para consultar os detalhes com segurança.',
-  icon:'/admin/icon-192.png',tag:id?'sg-alert-'+id:'sg-alert-'+kind,
+  icon:'/admin/icon-gold-192.png',tag:id?'sg-alert-'+id:'sg-alert-'+kind,
   data:{path:'/admin/#alertas'},renotify:false
  }));
 });

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+ <title>SoftGestão — ícone administrativo</title>
+ <defs>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+   <stop offset="0" stop-color="#FFE88A"/>
+   <stop offset=".46" stop-color="#FFC82C"/>
+   <stop offset="1" stop-color="#F5A000"/>
+  </linearGradient>
+ </defs>
+ <path fill="url(#gold)" d="M0 0h512v512H0z"/>
+ <g fill="#15100A">
+  <path d="M394 174C326 119 240 126 173 173c-41 29-65 63-53 86 13 27 78 29 158 9-51 0-76-9-76-29 0-35 76-76 192-65Z"/>
+  <path d="M118 338c68 55 154 48 221 1 41-29 65-63 53-86-13-27-78-29-158-9 51 0 76 9 76 29 0 35-76 76-192 65Z"/>
+ </g>
+</svg>
