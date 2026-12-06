@@ -1,0 +1,16 @@
+{
+ "id": "/admin/",
+ "name": "SoftGestão | Administração",
+ "short_name": "SoftGestão Admin",
+ "description": "Central administrativa de produtos, compras e alertas da SoftGestão.",
+ "lang": "pt-BR",
+ "start_url": "/admin/",
+ "scope": "/admin/",
+ "display": "standalone",
+ "background_color": "#050505",
+ "theme_color": "#050505",
+ "icons": [
+  {"src":"/admin/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+  {"src":"/admin/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
+ ]
+}

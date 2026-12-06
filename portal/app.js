@@ -14,9 +14,17 @@
  const link=(label,href)=>{const a=el('a','btn',label);a.href=href;return a;};
  const logo=()=>{const i=el('img');i.src='/assets/softgestao-logo-small.webp';i.alt='SoftGestão';i.width=48;i.height=48;return i;};
  let session=null,member=null, data={},view='Hoje', main, nav, notice, dialog, saving=false;
+ let saasRender=0, alertsRender=0, installPrompt=null, pwaRegistration=null;
+ const hasBrowser=typeof navigator!=='undefined';
+ if(admin&&hasBrowser&&'serviceWorker' in navigator){
+  pwaRegistration=navigator.serviceWorker.register('/admin/sw.js',{scope:'/admin/'}).then(()=>navigator.serviceWorker.ready).catch(()=>null);
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;if(session&&view==='Alertas')render();});
+  window.addEventListener('appinstalled',()=>{installPrompt=null;if(session&&view==='Alertas')render();});
+  window.addEventListener('hashchange',()=>{if(session&&member?.role==='admin'&&window.location.hash==='#alertas')change('Alertas');});
+ }
  let expiryTimer, accessMap=new Map(), accessReady=false;
  const tables={clients:'sg_clients',projects:'sg_projects',finance:'sg_finance',tickets:'sg_tickets',tasks:'sg_tasks',leads:'sg_leads',proposals:'sg_proposals',contracts:'sg_contracts',expenses:'sg_expenses',recurring:'sg_recurring'};
- const sections=admin?['Hoje','Clientes','Comercial','Propostas','Contratos','Projetos','Financeiro','Mensalidades','Agenda','Documentos','Suporte','Relatórios','Pendências']:['Hoje','Meus projetos','Pagamentos','Documentos','Suporte'];
+ const sections=admin?['Hoje','Alertas','Clientes','Comercial','Propostas','Contratos','Projetos','Financeiro','Mensalidades','Agenda','Documentos','Suporte','Relatórios','Pendências','Produtos SaaS']:['Hoje','Meus projetos','Pagamentos','Documentos','Suporte'];
  const clientName=id=>data.clients?.find(x=>x.id===id)?.name||'Cliente';
  const clientOptions=()=>data.clients.filter(x=>x.active).map(x=>[x.id,x.name]);
  const statuses={projects:['Planejado','Em andamento','Aguardando cliente','Concluído'],finance:['A receber','Pago','Cancelado'],tickets:['Aberto','Em atendimento','Resolvido'],tasks:['Pendente','Concluída'],leads:['Novo','Em negociação','Proposta enviada','Ganho','Perdido'],proposals:['Rascunho','Enviada','Aceita','Recusada','Expirada'],contracts:['Em preparação','Aguardando assinatura','Vigente','Encerrado','Cancelado'],expenses:['A pagar','Pago','Cancelado']};
@@ -50,7 +58,7 @@
   if(!admin&&member.must_change_password){clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>logout(),Math.max(1000,(session.expires_in||3600)*1000-3000));passwordChange(true);return;}
   await reload();
   if(!admin&&!data.clients.length)throw new Error('Seu acesso está desativado. Entre em contato com a SoftGestão.');
-  view='Hoje'; shell(); render(); clearTimeout(expiryTimer); expiryTimer=setTimeout(()=>{logout();},Math.max(1000,Math.min(3600000,(session.expires_in||3600)*1000-3000)));
+  view=admin&&window.location?.hash==='#alertas'?'Alertas':'Hoje'; shell(); render(); clearTimeout(expiryTimer); expiryTimer=setTimeout(()=>{logout();},Math.max(1000,Math.min(3600000,(session.expires_in||3600)*1000-3000)));
  }
  async function reload(){
   const keys=admin?Object.keys(tables):['clients','projects','finance','tickets'];
@@ -114,16 +122,18 @@
   const pending=data.tasks.filter(x=>x.status==='Pendente'),open=data.tickets.filter(x=>x.status!=='Resolvido'),receivables=data.finance.filter(x=>x.status==='A receber'),overdue=receivables.filter(x=>x.due_date<day());
   const cards=add(el('div','cards'),metric('Clientes ativos',data.clients.filter(x=>x.active).length,'Carteira atual'),metric('Projetos em andamento',data.projects.filter(x=>x.status==='Em andamento').length,'Acompanhe o progresso'),metric('A receber',money(receivables.reduce((s,x)=>s+Number(x.amount),0)),overdue.length+' cobrança(s) vencida(s)'),metric('Suporte em aberto',open.length,'Solicitações a responder'));
   const urgent=pending.filter(x=>x.priority==='Alta'||(x.due_date&&x.due_date<=day())).sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999'));
-  return [add(el('section','welcome'),add(el('div'),el('p','tag','CENTRAL DE COMANDO'),el('h2','','Sua empresa, em ordem.'),el('p','muted','Comece pelas ações rápidas. Suas prioridades, clientes e valores em uma única tela.')),button('Gerenciar acessos',()=>change('Clientes'),true)),box('Ações rápidas',add(el('div','row'),button('+ Cliente',()=>edit('clients'),true),button('+ Projeto',()=>edit('projects')),button('+ Cobrança',()=>edit('finance')),button('+ Tarefa',()=>edit('tasks')),button('+ Proposta',()=>edit('proposals')),button('Ver pendências',()=>change('Pendências')))),cards,...(accessReady?[chart('Acessos dos clientes',[['Sem acesso',data.clients.filter(x=>x.active&&!accessMap.has(x.id)).length],['Primeiro acesso pendente',data.clients.filter(x=>x.active&&accessMap.get(x.id)?.must_change_password).length],['Liberados',data.clients.filter(x=>x.active&&accessMap.has(x.id)&&!accessMap.get(x.id).must_change_password).length],['Bloqueados',data.clients.filter(x=>!x.active).length]])]:[]),add(el('div','grid'),chart('Situação dos projetos',statuses.projects.map(s=>[s,data.projects.filter(x=>x.status===s).length])),chart('Funil comercial',statuses.leads.map(s=>[s,data.leads.filter(x=>x.status===s).length]))),add(el('div','grid'),chart('Cobranças por situação',statuses.finance.map(s=>[s,data.finance.filter(x=>x.status===s).length])),box('Próximos contatos',list(data.leads.filter(x=>!['Ganho','Perdido'].includes(x.status)&&x.due_date&&x.due_date<=day()),'Nenhum contato pendente para hoje.',x=>item('leads',x)))),box('Prioridades de hoje',list(urgent,'Nenhuma tarefa urgente ou vencida.',x=>item('tasks',x)),list(overdue,'Nenhuma cobrança vencida.',x=>item('finance',x)),list(open,'Nenhum chamado aguardando.',x=>item('tickets',x)))];
+  return [add(el('section','welcome'),add(el('div'),el('p','tag','CENTRAL DE COMANDO'),el('h2','','Sua empresa, em ordem.'),el('p','muted','Comece pelas ações rápidas. Suas prioridades, clientes e valores em uma única tela.')),button('Gerenciar acessos',()=>change('Clientes'),true)),box('Ações rápidas',add(el('div','row'),button('+ Cliente',()=>edit('clients'),true),button('+ Projeto',()=>edit('projects')),button('+ Cobrança',()=>edit('finance')),button('+ Tarefa',()=>edit('tasks')),button('+ Proposta',()=>edit('proposals')),button('Ver pendências',()=>change('Pendências')),button('Alertas e aplicativo',()=>change('Alertas')))),cards,...(accessReady?[chart('Acessos dos clientes',[['Sem acesso',data.clients.filter(x=>x.active&&!accessMap.has(x.id)).length],['Primeiro acesso pendente',data.clients.filter(x=>x.active&&accessMap.get(x.id)?.must_change_password).length],['Liberados',data.clients.filter(x=>x.active&&accessMap.has(x.id)&&!accessMap.get(x.id).must_change_password).length],['Bloqueados',data.clients.filter(x=>!x.active).length]])]:[]),add(el('div','grid'),chart('Situação dos projetos',statuses.projects.map(s=>[s,data.projects.filter(x=>x.status===s).length])),chart('Funil comercial',statuses.leads.map(s=>[s,data.leads.filter(x=>x.status===s).length]))),add(el('div','grid'),chart('Cobranças por situação',statuses.finance.map(s=>[s,data.finance.filter(x=>x.status===s).length])),box('Próximos contatos',list(data.leads.filter(x=>!['Ganho','Perdido'].includes(x.status)&&x.due_date&&x.due_date<=day()),'Nenhum contato pendente para hoje.',x=>item('leads',x)))),box('Prioridades de hoje',list(urgent,'Nenhuma tarefa urgente ou vencida.',x=>item('tasks',x)),list(overdue,'Nenhuma cobrança vencida.',x=>item('finance',x)),list(open,'Nenhum chamado aguardando.',x=>item('tickets',x)))];
  }
- const pages={'Clientes':['clients','Novo cliente','Cadastro e contatos em um só lugar.'],'Projetos':['projects','Novo projeto','Atualize uma vez e o cliente vê o andamento.'],'Comercial':['leads','Novo contato','Leads, propostas e próximas ações.'],'Financeiro':['finance','Nova cobrança','Acompanhe valores e vencimentos, sem duplicar trabalho.'],'Suporte':['tickets','Novo chamado','Solicitações e respostas.'],'Agenda':['tasks','Nova tarefa','Organize os próximos passos.'],'Meus projetos':['projects',null,'Veja os prazos e próximos passos.'],'Pagamentos':['finance',null,'Consulte suas cobranças e pagamentos.'],'Propostas':['proposals','Nova proposta','Crie orçamentos profissionais e gere o PDF sem sair do painel.'],'Contratos':['contracts','Novo contrato','Registre vigências, valores e situação de assinatura.'],'Mensalidades':['recurring','Novo serviço mensal','Gere cobranças mensais sem duplicar o vencimento.'],'Documentos':[null,null,'Compartilhe arquivos com segurança.'],'Relatórios':[null,null,'Veja receitas, despesas e desempenho comercial.'],'Pendências':[null,null,'Prazos e ações que precisam da sua atenção.']};
+ const pages={'Clientes':['clients','Novo cliente','Cadastro e contatos em um só lugar.'],'Projetos':['projects','Novo projeto','Atualize uma vez e o cliente vê o andamento.'],'Comercial':['leads','Novo contato','Leads, propostas e próximas ações.'],'Financeiro':['finance','Nova cobrança','Acompanhe valores e vencimentos, sem duplicar trabalho.'],'Suporte':['tickets','Novo chamado','Solicitações e respostas.'],'Agenda':['tasks','Nova tarefa','Organize os próximos passos.'],'Meus projetos':['projects',null,'Veja os prazos e próximos passos.'],'Pagamentos':['finance',null,'Consulte suas cobranças e pagamentos.'],'Propostas':['proposals','Nova proposta','Crie orçamentos profissionais e gere o PDF sem sair do painel.'],'Contratos':['contracts','Novo contrato','Registre vigências, valores e situação de assinatura.'],'Mensalidades':['recurring','Novo serviço mensal','Gere cobranças mensais sem duplicar o vencimento.'],'Documentos':[null,null,'Compartilhe arquivos com segurança.'],'Relatórios':[null,null,'Veja receitas, despesas e desempenho comercial.'],'Pendências':[null,null,'Prazos e ações que precisam da sua atenção.'],'Produtos SaaS':[null,null,'Gerencie os produtos da SoftGestão em um único lugar.'],'Alertas':[null,null,'Receba avisos de compras e problemas, em qualquer lugar.']};
  function change(v){view=v;render();main.focus();}
  function render(msg=''){
   main.replaceChildren();Array.from(nav.children).forEach(b=>{if(b.textContent===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-  const row=el('header','top');add(row,add(el('div'),el('p','tag',admin?'GESTÃO SOFTGESTÃO':'SEU ATENDIMENTO'),el('h1','',view==='Hoje'?(admin?'Visão geral de hoje':'Visão geral'):view),el('p','muted',view==='Hoje'?(admin?'Tudo o que importa, em um só lugar.':'Informações atualizadas pela equipe.'):pages[view][2])),button('Atualizar dados',async()=>{try{await reload();render('Dados atualizados.');}catch(e){show(e.message,true);}}));
+  const row=el('header','top');add(row,add(el('div'),el('p','tag',admin?'GESTÃO SOFTGESTÃO':'SEU ATENDIMENTO'),el('h1','',view==='Hoje'?(admin?'Visão geral de hoje':'Visão geral'):view),el('p','muted',view==='Hoje'?(admin?'Tudo o que importa, em um só lugar.':'Informações atualizadas pela equipe.'):pages[view][2])),button('Atualizar dados',async()=>{if(admin&&['Produtos SaaS','Alertas'].includes(view)){render();return;}try{await reload();render('Dados atualizados.');}catch(e){show(e.message,true);}}));
   notice=el('p','notice',msg);notice.setAttribute('role','status');add(main,row,notice);
   if(view==='Hoje'){main.append(...today());return;}
   if(view==='Documentos'){documentsView();return;}
+  if(admin&&view==='Produtos SaaS'){saasView();return;}
+  if(admin&&view==='Alertas'){alertsView();return;}
   if(admin&&view==='Comercial'){kanban();return;}
   if(admin&&view==='Financeiro'){financeView();return;}
   if(admin&&view==='Relatórios'){reportsView();return;}
@@ -132,6 +142,138 @@
   if(admin&&view==='Clientes')main.append(box('Como liberar o painel do cliente',el('p','muted','1. Cadastre nome e e-mail. 2. Clique em Gerenciar acesso e gere a senha inicial. 3. Envie os dados diretamente ao cliente. Ele definirá a própria senha ao entrar.')));
   const [kind,label]=pages[view];const header=el('div','row');if(label&&(admin||kind==='tickets'))header.append(button('+ '+label,()=>edit(kind),true));
   const search=el('input','search');search.type='search';search.placeholder='Buscar por nome ou assunto';search.setAttribute('aria-label','Buscar registros');const results=el('div');const draw=()=>{const q=search.value.toLocaleLowerCase('pt-BR');results.replaceChildren(list(data[kind].filter(x=>[x.name,x.title,x.status,admin&&x.client_id?clientName(x.client_id):''].filter(Boolean).join(' ').toLocaleLowerCase('pt-BR').includes(q)),'Nenhum registro encontrado.',x=>item(kind,x)));};search.addEventListener('input',draw);draw();main.append(box('Registros',header,search,results));
+ }
+
+ // Apenas catálogo comercial interno. Nenhum dado de campanha ou assinante é copiado para este banco.
+ function saasView(){
+  if(!admin||member?.role!=='admin'||!session)return;
+  const version=++saasRender, currentSession=session;
+  const current=()=>view==='Produtos SaaS'&&session===currentSession&&saasRender===version;
+  const launch=link('Abrir SoftGestão Connect','https://softgestao-connect.ivoryfluke9.chatgpt.site/');
+  launch.className='btn primary';launch.target='_blank';launch.rel='noopener noreferrer';
+  main.append(add(el('section','saas-hero'),add(el('div'),el('p','tag','PRODUTO 01 · SAAS'),el('h2','','SoftGestão Connect'),el('p','muted','Contatos, campanhas e automações em uma experiência guiada.'),el('span','tag','Ambiente privado de desenvolvimento')),launch));
+  const states=[
+   ['Ambiente e dados','Base própria do Connect. Sincronização hospedada ainda em validação.','Em validação'],
+   ['Assinantes e acessos','Provisão e gestão de contas pelo painel central.','A integrar'],
+   ['Pagamentos e planos','Os rascunhos abaixo não são preços publicados nem cobram clientes.','Em preparação'],
+   ['Operação e relatórios','Indicadores e incidentes serão consultados por API autenticada.','A integrar']
+  ];
+  const statusBox=box('Visão do produto',el('p','muted','Etapas de implementação — não são resultados de monitoramento em tempo real.'));
+  for(const [title,desc,status] of states)statusBox.append(add(el('article','item saas-state'),add(el('div'),el('h3','',title),el('p','',desc)),el('span','tag warn',status)));
+  const plans=box('Planos comerciais',el('p','muted','Defina rascunhos de preço e descrição para análise interna. Eles não liberam acessos, publicam ofertas nem geram cobranças.'));
+  const area=el('div','list'),status=el('p','notice','Carregando rascunhos…');status.setAttribute('role','status');add(plans,status,area);
+  main.append(statusBox,plans,box('Próximo passo',el('p','','Conectar a administração de assinantes e os indicadores ao banco exclusivo do Connect por uma API segura.'),el('p','muted','O painel institucional continua sendo a central de gestão. O produto permanece independente.')));
+  (async()=>{
+   try{
+    const rows=await req('/rest/v1/sg_saas_plan_drafts?select=id,name,monthly_price,description,archived&product=eq.connect&order=created_at.desc&limit=100');
+    if(!current())return;
+    if(!Array.isArray(rows))throw new Error('Resposta inválida.');
+    status.textContent=rows.length>=100?'Exibindo os 100 rascunhos mais recentes.':'';
+    const create=button('+ Novo rascunho',()=>saasPlanEdit(null),true);area.append(add(el('div','row'),create));
+    if(!rows.length)area.append(el('p','empty','Nenhum rascunho cadastrado. Comece pelo primeiro plano.'));
+    for(const row of rows){area.append(add(el('article','item'),add(el('div'),el('h3','',row.name),el('strong','',money(row.monthly_price)+' / mês'),el('p','',row.description||'Sem descrição'),el('span','tag',row.archived?'Arquivado':'Rascunho')),button('Editar rascunho',()=>saasPlanEdit(row))));}
+   }catch{if(current()){status.textContent='O catálogo protegido ainda não está disponível. Nenhum dado foi alterado.';status.className='notice';area.replaceChildren();}}
+  })();
+ }
+ function saasPlanEdit(record){
+  if(!admin||member?.role!=='admin'||!session)return;
+  const activeSession=session;
+  dialog.replaceChildren();
+  const title=el('h2','',record?'Editar rascunho':'Novo rascunho de plano');title.id='dialog-title';dialog.setAttribute('aria-labelledby',title.id);
+  const form=el('form'),name=el('input'),price=el('input'),desc=el('textarea'),state=el('select');
+  name.required=true;name.maxLength=80;name.value=record?.name||'';
+  price.type='number';price.required=true;price.min='0';price.max='999999.99';price.step='0.01';price.value=record?String(record.monthly_price):'';
+  desc.maxLength=1200;desc.value=record?.description||'';
+  for(const [value,label] of [['false','Rascunho'],['true','Arquivado']]){const option=el('option','',label);option.value=value;state.append(option);}state.value=String(record?.archived||false);
+  const field=(label,input)=>add(el('label','field'),el('span','',label),input);
+  const err=el('p','notice error');err.setAttribute('role','alert');
+  const save=el('button','btn primary','Salvar rascunho');save.type='submit';
+  const cancel=button('Cancelar',()=>dialog.close());
+  add(form,field('Nome do plano',name),field('Preço mensal (R$)',price),field('Descrição e limites previstos',desc),field('Situação',state),err,add(el('div','form-footer'),cancel,save));
+  add(dialog,title,el('p','muted','Somente planejamento interno. Não há publicação, cobrança ou liberação de acessos.'),form);
+  form.addEventListener('submit',async e=>{
+   e.preventDefault();if(saving||session!==activeSession)return;
+   const amount=Number(price.value);
+   if(!name.value.trim()||name.value.trim().length>80||price.value===''||!Number.isFinite(amount)||amount<0||amount>999999.99||Math.abs(amount*100-Math.round(amount*100))>0.0001||desc.value.length>1200){err.textContent='Confira o nome, preço e descrição.';return;}
+   save.disabled=true;cancel.disabled=true;saving=true;err.textContent='';
+   try{
+    const payload={name:name.value.trim(),monthly_price:amount,description:desc.value.trim(),archived:state.value==='true'};
+    const result=await req('/rest/v1/sg_saas_plan_drafts'+(record?'?product=eq.connect&id=eq.'+encodeURIComponent(record.id):''),{method:record?'PATCH':'POST',body:record?payload:{product:'connect',...payload},prefer:'return=representation'});
+    if(!Array.isArray(result)||result.length!==1)throw new Error('O rascunho não foi salvo. Atualize a página e tente novamente.');
+    if(session===activeSession){dialog.close();if(view==='Produtos SaaS')render('Rascunho salvo. Nenhuma cobrança foi gerada.');}
+   }catch(e){if(session===activeSession)err.textContent=e.message;}finally{saving=false;save.disabled=false;cancel.disabled=false;}
+  });
+  dialog.showModal();name.focus();
+ }
+ function alertRequest(action, payload={}){
+  return req('/functions/v1/admin-alerts',{method:'POST',body:{action,...payload}});
+ }
+ function standalone(){return hasBrowser&&(navigator.standalone===true||window.matchMedia?.('(display-mode: standalone)').matches);}
+ function vapidBytes(key){
+  const raw=atob(key.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-key.length%4)%4));
+  return Uint8Array.from(raw,x=>x.charCodeAt(0));
+ }
+ function alertsView(){
+  if(!admin||member?.role!=='admin'||!session)return;
+  const generation=++alertsRender,activeSession=session;
+  const current=()=>generation===alertsRender&&activeSession===session&&view==='Alertas';
+  const install=button(standalone()?'Aplicativo instalado':'Instalar no celular',async()=>{
+   if(installPrompt){const prompt=installPrompt;installPrompt=null;await prompt.prompt();if(current())render();return;}
+   instructions.textContent='Android: menu do Chrome → Instalar aplicativo ou Adicionar à tela inicial. iPhone: Safari → Compartilhar → Adicionar à Tela de Início. Depois abra o ícone e entre na sua conta.';
+  },true);
+  install.disabled=!!standalone();
+  const instructions=el('p','alert-hint','Abra o painel pelo ícone da SoftGestão, como qualquer outro aplicativo.');
+  const hero=add(el('section','box alert-hero'),el('p','tag','SEU PAINEL NO CELULAR'),el('h2','','SoftGestão Admin'),el('p','','Acompanhe o negócio e receba notificações mesmo com o painel fechado.'),install,instructions);
+  const controls=el('div','alert-controls'),deviceStatus=el('p','notice','Verificando disponibilidade de notificações…');deviceStatus.setAttribute('role','status');
+  const device=box('Notificações neste aparelho',el('p','muted','Compras confirmadas e problemas operacionais. A tela bloqueada mostra apenas o tipo do alerta; abra o painel para ver detalhes.'),deviceStatus,controls);
+  const history=el('div','list'),historyStatus=el('p','notice','Carregando alertas…');historyStatus.setAttribute('role','status');
+  main.append(hero,device,box('Central de alertas',historyStatus,history));
+  (async()=>{
+   try{
+    const registration=pwaRegistration?await pwaRegistration:null;
+    const supported=!!(registration?.pushManager&&typeof Notification!=='undefined');
+    const subscription=supported?await registration.pushManager.getSubscription():null;
+    const data=await alertRequest('status',subscription?{endpoint:subscription.endpoint}:{});
+    if(!current())return;
+    if(!Array.isArray(data.alerts))throw new Error('Resposta inválida.');
+    historyStatus.textContent=data.alerts.length?'':'Nenhum alerta registrado.';
+    const unread=data.alerts.filter(x=>!x.read).length;
+    if(unread)history.append(el('p','alert-unread',unread+' alerta(s) não lido(s) entre os registros recentes.'));
+    for(const a of data.alerts){
+     const item=add(el('article','item alert-item '+(a.kind==='incident'?'incident ':'')+(a.read?'read':'')),add(el('div'),el('span','tag',a.kind==='purchase'?'Compra confirmada':'Problema operacional'),el('span','tag',a.read?'Lido':'Novo'),el('h3','',a.title),el('p','',a.detail),el('p','muted',a.source+' · '+new Date(a.created_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}))));
+     if(!a.read)item.append(button('Marcar como lido',async()=>{try{await alertRequest('read',{id:a.id});if(current())render();}catch(e){if(current())historyStatus.textContent=e.message;}}));
+     history.append(item);
+    }
+    if(!supported){deviceStatus.textContent='Este navegador não disponibiliza notificações neste modo. No iPhone, instale o painel na tela inicial antes de ativar.';return;}
+    if(!data.configured){deviceStatus.textContent='O envio de notificações ainda aguarda configuração no servidor. A central de alertas funciona independentemente.';return;}
+    const enabled=!!data.device_registered&&Notification.permission==='granted';
+    deviceStatus.textContent=enabled?'Notificações ativadas neste aparelho.':Notification.permission==='denied'?'Permissão bloqueada. Autorize as notificações nas configurações do navegador ou do sistema.':'Notificações ainda não ativadas neste aparelho.';
+    const actions=el('div','row');controls.append(actions);
+    if(!enabled){
+     const enable=button('Ativar notificações',async()=>{
+      if(!current())return;enable.disabled=true;let created=null;
+      try{
+       const permission=await Notification.requestPermission();
+       if(permission!=='granted'){deviceStatus.textContent='A permissão não foi concedida.';return;}
+       if(!current())return;
+       const existing=await registration.pushManager.getSubscription();
+       const sub=existing||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:vapidBytes(data.public_key)});
+       if(!existing)created=sub;
+       if(!current()){if(created)await created.unsubscribe();return;}
+       await alertRequest('subscribe',{subscription:sub.toJSON()});if(current())render();
+      }catch(e){if(created)await created.unsubscribe().catch(()=>{});if(current())deviceStatus.textContent='Não foi possível ativar: '+e.message;}finally{enable.disabled=false;}
+     },true);
+     enable.disabled=Notification.permission==='denied';actions.append(enable);
+    }
+    if(data.device_registered&&subscription){
+     actions.append(button('Desativar neste aparelho',async()=>{try{await alertRequest('unsubscribe',{endpoint:subscription.endpoint});await subscription.unsubscribe();if(current())render();}catch(e){if(current())deviceStatus.textContent=e.message;}}));
+     if(enabled)actions.append(button('Enviar notificação de teste',async()=>{
+      try{await alertRequest('test',{endpoint:subscription.endpoint});if(current())deviceStatus.textContent='Teste aceito pelo serviço de notificações. Confira a tela do celular.';}catch(e){if(current())deviceStatus.textContent=e.message;}
+     }));
+    }
+    controls.append(el('p','alert-hint','Ative apenas em aparelhos pessoais. Os avisos continuam após fechar ou sair do painel; use Desativar neste aparelho para interrompê-los.'));
+   }catch{if(current()){deviceStatus.textContent='O serviço protegido de notificações ainda não está disponível. Nenhuma ativação foi realizada.';historyStatus.textContent='A central de alertas aguarda integração com o servidor. Nenhum dado fictício é exibido.';}}
+  })();
  }
  function show(text,error=false){notice.textContent=text;notice.className='notice'+(error?' error':'');}
  function edit(kind,record=null){
