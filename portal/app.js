@@ -275,12 +275,13 @@
    try{
     const result=await req('/functions/v1/connect-commercial');if(!current())return;
     if(!Array.isArray(result.catalog)||!Array.isArray(result.companies))throw Error('Resposta inválida.');
-    activeStatus.textContent='Dados reais do Connect. Acessos manuais não são assinaturas pagas.';
+    activeStatus.textContent='Dados reais do Connect. Acessos manuais não são assinaturas pagas. Compras de teste não entram nos indicadores.';
+    if(result.billing){const b=result.billing;activeArea.append(add(el('div','cards'),metric('Compras confirmadas',b.approved_orders,'Pagamentos reais, sem testes'),metric('Valor bruto confirmado',money(b.approved_amount_cents/100),'Não deduz taxas do provedor'),metric('Aguardando pagamento',b.pending_orders,'Pedidos em aberto'),metric('Estornos ou revisão',b.review_orders,'Conferência necessária')));}
     activeArea.append(el('h3','','Catálogo comercial'));
     for(const p of result.catalog){activeArea.append(add(el('article','item'),add(el('div'),el('h3','',p.name),el('p','muted',p.priceCents===null?'Preço a definir':money(p.priceCents/100)+' / mês'),el('p','muted',p.contacts+' contatos · '+p.campaigns+' campanhas · '+p.automations+' automações · '+p.deals+' oportunidades · '+p.seats+' pessoas')),button('Configurar',()=>connectCommercialEdit(p,null,result.catalog))));}
     activeArea.append(el('h3','','Empresas e acessos'));
     if(!result.companies.length)activeArea.append(el('p','empty','Nenhuma empresa cadastrada no Connect.'));
-    const labels={development:'Desenvolvimento',trial:'Degustação',manual:'Acesso manual',expired:'Expirado',suspended:'Suspenso',canceled:'Cancelado'};
+    const labels={development:'Desenvolvimento',trial:'Degustação',manual:'Acesso manual',paid:'Acesso pago',expired:'Expirado',suspended:'Suspenso',canceled:'Cancelado'};
     for(const c of result.companies){const row=add(el('article','item'),add(el('div'),el('h3','',c.name),el('span','tag',labels[c.status]||'Indisponível'),el('p','muted',c.ends_at?'Vencimento: '+fmt(c.ends_at):'Sem acesso comercial atribuído')),button('Gerenciar acesso',()=>connectCommercialEdit(null,c,result.catalog)));activeArea.append(row);}
     if(result.companies.length>=200)activeArea.append(el('p','muted','Exibindo as 200 empresas mais recentes.'));
    }catch{if(current()){activeStatus.textContent='Gestão comercial aguardando ativação da integração segura. Nenhum dado foi alterado.';activeArea.replaceChildren();}}

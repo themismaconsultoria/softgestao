@@ -48,7 +48,7 @@ Deno.serve(async(req:Request)=>{
   }
   if(req.method==="POST")return d?.ok===true?reply({ok:true}):reply({error:"Resposta incompatível."},503);
   if(!Array.isArray(d?.catalog)||!Array.isArray(d?.companies)||d.catalog.length!==3||d.companies.length>200)return reply({error:"Resposta incompatível."},503);
-  const plans=["essential","professional","business"],statuses=["development","trial","manual","expired","suspended","canceled"];
+  const plans=["essential","professional","business"],statuses=["development","trial","manual","paid","expired","suspended","canceled"];
   const number=(x:unknown,max:number)=>Number.isSafeInteger(x)&&Number(x)>=0&&Number(x)<=max;
   const catalog=d.catalog.map((p:any)=>{
    if(!plans.includes(p.id)||typeof p.name!=="string"||p.name.length>100||!(p.priceCents===null||number(p.priceCents,10000000))||!number(p.contacts,2000)||!number(p.campaigns,500)||!number(p.automations,500)||!number(p.deals,1000)||!number(p.seats,100))throw Error("catalog");
@@ -58,6 +58,9 @@ Deno.serve(async(req:Request)=>{
    if(!uuid.test(c.id)||typeof c.name!=="string"||c.name.length>100||!validDate(c.createdAt)||!statuses.includes(c.status)||!(c.plan_id===null||c.plan_id==="trial"||plans.includes(c.plan_id))||!(c.starts_at===null||validDate(c.starts_at))||!(c.ends_at===null||validDate(c.ends_at)))throw Error("company");
    return {id:c.id,name:c.name,createdAt:c.createdAt,status:c.status,plan_id:c.plan_id,starts_at:c.starts_at,ends_at:c.ends_at};
   });
-  return reply({catalog,companies,limit:200});
+  const billing=d.billing;
+  const keys=["approved_orders","approved_amount_cents","review_orders","pending_orders"];
+  if(billing!==undefined&&(!billing||keys.some(k=>!number(billing[k],Number.MAX_SAFE_INTEGER))))return reply({error:"Resposta incompatível."},503);
+  return reply({catalog,companies,limit:200,billing:billing?Object.fromEntries(keys.map(k=>[k,billing[k]])):null});
  }catch{return reply({error:"Gestão comercial temporariamente indisponível."},503);}
 });
