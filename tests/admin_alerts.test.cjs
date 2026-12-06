@@ -82,13 +82,15 @@ test('teste somente no aparelho ativo do administrador e com limite',async()=>{
 test('manifesto só instala admin, service worker não lê cache ou navega para destino do payload',async()=>{
  const manifest=JSON.parse(fs.readFileSync('admin/manifest.webmanifest','utf8'));
  assert.equal(manifest.scope,'/admin/');assert.equal(manifest.start_url,'/admin/');assert.equal(manifest.display,'standalone');
- assert.deepEqual(manifest.icons.map(x=>x.sizes),['192x192','512x512']);
+ assert.deepEqual(manifest.icons.map(x=>[x.sizes,x.purpose]),[['192x192','any'],['512x512','any'],['512x512','maskable']]);
+ const html=fs.readFileSync('admin/index.html','utf8');assert.match(html,/rel="apple-touch-icon" href="\/admin\/icon-gold-180.png"/);
+ const apple=fs.readFileSync('admin/icon-gold-180.png');assert.equal(apple.readUInt32BE(16),180);assert.equal(apple.readUInt32BE(20),180);
  for(const icon of manifest.icons){const buf=fs.readFileSync(icon.src.slice(1));const [w,h]=icon.sizes.split('x').map(Number);assert.equal(buf.readUInt32BE(16),w);assert.equal(buf.readUInt32BE(20),h);}
  const sw=fs.readFileSync('admin/sw.js','utf8');assert.doesNotMatch(sw,/caches\.|addEventListener\('fetch'/);
  const listeners={},shown=[],opened=[];const self={addEventListener:(key,h)=>listeners[key]=h,location:{origin:'https://www.softgestao.com.br'},registration:{showNotification:(title,opts)=>{shown.push({title,opts});return Promise.resolve();}},clients:{matchAll:async()=>[],openWindow:async url=>opened.push(url)}};
  vm.runInNewContext(sw,{self,URL});let pending;
  listeners.push({data:{json:()=>({kind:'purchase',id:aid,title:'SEGREDO',path:'https://malicious.invalid'})},waitUntil:p=>pending=p});await pending;
- assert.equal(shown[0].title,'SoftGestão · Nova compra confirmada');assert.ok(!JSON.stringify(shown).includes('SEGREDO'));
+ assert.equal(shown[0].title,'SoftGestão · Nova compra confirmada');assert.equal(shown[0].opts.icon,'/admin/icon-gold-192.png');assert.ok(!JSON.stringify(shown).includes('SEGREDO'));
  listeners.notificationclick({notification:{close(){},data:{path:'https://malicious.invalid'}},waitUntil:p=>pending=p});await pending;
  assert.deepEqual(opened,['https://www.softgestao.com.br/admin/#alertas']);
 });
