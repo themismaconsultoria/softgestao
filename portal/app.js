@@ -250,13 +250,26 @@
    ['Ambiente e dados','Base própria do Connect. Sincronização hospedada ainda em validação.','Em validação'],
    ['Assinantes e acessos','Provisão e gestão de contas pelo painel central.','A integrar'],
    ['Pagamentos e planos','Os rascunhos abaixo não são preços publicados nem cobram clientes.','Em preparação'],
-   ['Operação e relatórios','Indicadores e incidentes serão consultados por API autenticada.','A integrar']
+   ['Operação e relatórios','Indicadores de armazenamento separados de vendas, assinaturas e envios reais.','Em integração']
   ];
   const statusBox=box('Visão do produto',el('p','muted','Etapas de implementação — não são resultados de monitoramento em tempo real.'));
   for(const [title,desc,status] of states)statusBox.append(add(el('article','item saas-state'),add(el('div'),el('h3','',title),el('p','',desc)),el('span','tag warn',status)));
+  const liveStatus=el('p','notice','Consultando o Connect…');liveStatus.setAttribute('role','status');
+  const liveArea=el('div');
+  const overview=box('Dados do Connect',el('p','muted','Indicadores de armazenamento do ambiente privado. Espaços de trabalho não são assinantes nem vendas.'),liveStatus,liveArea);
+  (async()=>{
+   try{
+    const d=await req('/functions/v1/connect-overview');
+    if(!current())return;
+    if(d?.version!==1||d.product!=='connect'||d.environment!=='private-development'||!Number.isSafeInteger(d.workspace_count)||d.workspace_count<0||!Number.isSafeInteger(d.workspaces_updated_7d)||d.workspaces_updated_7d<0||d.workspaces_updated_7d>d.workspace_count||!Number.isFinite(Date.parse(d.generated_at))||!(d.last_sync_at===null||Number.isFinite(Date.parse(d.last_sync_at)))||d.subscriptions!==null||d.confirmed_revenue!==null||d.real_messages!==null)throw Error('Resposta inválida');
+    const fmt=v=>new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});
+    liveStatus.textContent='Dados consultados em '+fmt(d.generated_at)+'.';
+    liveArea.append(add(el('div','cards'),metric('Espaços salvos',d.workspace_count,'Registros no banco do Connect'),metric('Atualizados em 7 dias',d.workspaces_updated_7d,'Espaços com sincronização recente')),el('p','muted','Última sincronização: '+(d.last_sync_at?fmt(d.last_sync_at):'Nenhuma registrada.')));
+   }catch{if(current()){liveStatus.textContent='Integração de dados ainda indisponível. Nenhuma métrica foi estimada.';liveArea.replaceChildren();}}
+  })();
   const plans=box('Planos comerciais',el('p','muted','Defina rascunhos de preço e descrição para análise interna. Eles não liberam acessos, publicam ofertas nem geram cobranças.'));
   const area=el('div','list'),status=el('p','notice','Carregando rascunhos…');status.setAttribute('role','status');add(plans,status,area);
-  main.append(statusBox,plans,box('Próximo passo',el('p','','Conectar a administração de assinantes e os indicadores ao banco exclusivo do Connect por uma API segura.'),el('p','muted','O painel institucional continua sendo a central de gestão. O produto permanece independente.')));
+  main.append(overview,statusBox,plans,box('Próximo passo',el('p','','Conectar a administração de assinantes e os indicadores ao banco exclusivo do Connect por uma API segura.'),el('p','muted','O painel institucional continua sendo a central de gestão. O produto permanece independente.')));
   (async()=>{
    try{
     const rows=await req('/rest/v1/sg_saas_plan_drafts?select=id,name,monthly_price,description,archived&product=eq.connect&order=created_at.desc&limit=100');

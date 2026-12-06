@@ -46,3 +46,8 @@ O projeto Supabase exclusivo SoftGestão utiliza as migrations em `supabase/migr
 - Segredos VAPID e de ingestão armazenados exclusivamente no projeto institucional; função `admin-alerts` publicada com autenticação própria. Teste HTTP sem sessão: 401; processamento autorizado da fila: 200, configured=true e fila vazia.
 - Vault com nomes de segredos do agendador, extensões pg_cron/pg_net e job de retentativas ativo. Sem upgrade, cobrança ou envio real.
 - Pendente: inscrever o aparelho real e homologar a notificação de teste; ligar os eventos confirmados do checkout e do monitoramento dos produtos.
+
+## Integração de indicadores do Connect — somente leitura
+- A função `connect-overview` valida o JWT e o papel atual de administrador no projeto institucional, consulta somente a URL fixa do Connect e permite apenas GET/OPTIONS. Não copia dados individuais nem modifica o produto.
+- Ativação: publicar a função no projeto institucional com validação JWT própria; configurar `SG_CONNECT_OVERVIEW_SECRET` (igual ao segredo do Site) e `SG_CONNECT_SITE_ACCESS_TOKEN` (credencial privada de serviço do Sites), apenas no servidor. Não colocar no frontend, logs, GitHub ou mensagens. Usar credencial exclusiva para leitura; não reutilizar a chave de alertas.
+- Sem os segredos ou sem resposta válida, a aba Produtos SaaS exibe indisponibilidade. Só apresenta contagens reais após consulta válida. Receita, assinaturas e envios reais ainda não existem como métricas integradas.
