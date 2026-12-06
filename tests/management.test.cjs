@@ -22,8 +22,8 @@ async function create(area, options={}){
  const form=all(app,n=>n.tagName==='FORM')[0];await form.handlers.submit({preventDefault(){}});
  return {app,requests,navigate(name){const target=all(app,n=>n.tagName==='BUTTON'&&n.textContent===name)[0];assert.ok(target,name);target.onclick();}};
 }
-test('admin navega por todos os módulos sem dados fictícios',async()=>{const a=await create('admin');for(const page of ['Clientes','Comercial','Propostas','Contratos','Projetos','Financeiro','Mensalidades','Agenda','Documentos','Suporte','Relatórios','Pendências','Produtos SaaS','Hoje']){a.navigate(page);assert.ok(all(a.app,n=>n.tagName==='H1').length>0);}});
-test('cliente não vê módulos internos, acessa documentos',async()=>{const a=await create('cliente');for(const no of ['Comercial','Propostas','Contratos','Financeiro','Mensalidades','Relatórios','Pendências','Produtos SaaS'])assert.equal(all(a.app,n=>n.tagName==='BUTTON'&&n.textContent===no).length,0);for(const page of ['Meus projetos','Pagamentos','Documentos','Suporte','Hoje'])a.navigate(page);});
+test('admin navega por todos os módulos sem dados fictícios',async()=>{const a=await create('admin');for(const page of ['Alertas','Clientes','Comercial','Propostas','Contratos','Projetos','Financeiro','Mensalidades','Agenda','Documentos','Suporte','Relatórios','Pendências','Produtos SaaS','Hoje']){a.navigate(page);assert.ok(all(a.app,n=>n.tagName==='H1').length>0);}});
+test('cliente não vê módulos internos, acessa documentos',async()=>{const a=await create('cliente');for(const no of ['Comercial','Propostas','Contratos','Financeiro','Mensalidades','Relatórios','Pendências','Produtos SaaS','Alertas'])assert.equal(all(a.app,n=>n.tagName==='BUTTON'&&n.textContent===no).length,0);for(const page of ['Meus projetos','Pagamentos','Documentos','Suporte','Hoje'])a.navigate(page);});
 test('migração protege tabela, armazenamento e cobrança recorrente',()=>{const sql=fs.readFileSync('supabase/migrations/20261204_management.sql','utf8');assert.match(sql,/enable row level security/);assert.match(sql,/security invoker/);assert.match(sql,/r.due_date<>p_due/);assert.match(sql,/create unique index sg_recurring_charge_period/);assert.match(sql,/storage.foldername\(name\)/);assert.match(sql,/sg-private-documents',false,6291456/);assert.match(sql,/revoke all on function public.sg_generate_monthly_charge/);});
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -64,4 +64,12 @@ test('admin edita e arquiva rascunho sem enviar ação de cobrança',async()=>{
  await form.handlers.submit({preventDefault(){}});await tick();
  const patch=p.requests.find(x=>x.path.endsWith('sg_saas_plan_drafts')&&x.opts.method==='PATCH');
  assert.ok(patch);assert.equal(JSON.parse(patch.opts.body).archived,true);
+});
+
+test('alertas exclusivos do admin e indisponibilidade não exibe métricas falsas',async()=>{
+ const a=await create('admin');a.navigate('Alertas');await tick();
+ assert.ok(all(a.app,n=>n.textContent==='Instalar no celular').length);
+ assert.ok(all(a.app,n=>n.textContent.includes('aguarda integração')).length);
+ const c=await create('cliente');assert.ok(!all(c.app,n=>n.textContent==='Alertas').length);
+ assert.ok(!c.requests.some(x=>x.path.endsWith('admin-alerts')));
 });
