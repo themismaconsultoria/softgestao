@@ -18,3 +18,10 @@ O projeto Supabase exclusivo SoftGestão utiliza as migrations em `supabase/migr
 - Documentos: bucket privado, PDF/Office/JPG/PNG até 6 MB; autorização por cliente (com bloqueio e troca inicial de senha), sem URLs públicas.
 - Agenda e pendências: consolidação de prazos dos módulos. Sem envio automático de alertas.
 - Prévia do cliente: apenas dados selecionados, modo leitura administrativo, sem simulação de identidade do cliente.
+
+
+## Produtos SaaS — SoftGestão Connect
+- Aba exclusiva de administradores; usa o login existente. O Connect segue em ambiente privado e banco próprio.
+- A migration `20261206_saas_catalog.sql` cria apenas a tabela de rascunhos comerciais com RLS administrativa, sem dados de assinantes, contatos ou campanhas. Aplique no projeto institucional indicado em `portal/config.js` antes de usar o catálogo. O portal lida com indisponibilidade sem impedir acesso aos outros módulos.
+- Planos são rascunhos internos e podem ser editados/arquivados. Nenhum preço é lançado ao público, nenhuma cobrança ou conta é criada. Não há números simulados de assinantes ou faturamento.
+- Próximo marco: API autenticada servidor a servidor com o Connect para gestão de assinantes, licenças e indicadores; não colocar tokens privados neste repositório.
