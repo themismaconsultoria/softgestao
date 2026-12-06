@@ -23,6 +23,15 @@
   window.addEventListener('hashchange',()=>{if(session&&member?.role==='admin'&&window.location.hash==='#alertas')change('Alertas');});
  }
  let expiryTimer, accessMap=new Map(), accessReady=false;
+ const sessionKey='sg-admin-refresh:'+cfg.url;
+ let refreshFlight=null, authGeneration=0, remembered=false, userId=null;
+ const loadRefresh=()=>{if(!admin)return null;try{return window.localStorage?.getItem(sessionKey)||null;}catch{return null;}};
+ const saveRefresh=token=>{if(!admin||typeof token!=='string'||!token)return;try{window.localStorage?.setItem(sessionKey,token);remembered=loadRefresh()===token;}catch{remembered=false;}};
+ const forgetRefresh=()=>{if(admin)try{window.localStorage?.removeItem(sessionKey);}catch{}remembered=false;};
+ const authError=(message,status)=>Object.assign(new Error(message),{status});
+ const invalidAuth=e=>[400,401,403].includes(e?.status);
+ const expiryOf=t=>Date.now()+Math.max(1,Number(t.expires_in)||3600)*1000;
+ const withRefreshLock=fn=>hasBrowser&&navigator.locks?.request?navigator.locks.request(sessionKey,fn):fn();
  const tables={clients:'sg_clients',projects:'sg_projects',finance:'sg_finance',tickets:'sg_tickets',tasks:'sg_tasks',leads:'sg_leads',proposals:'sg_proposals',contracts:'sg_contracts',expenses:'sg_expenses',recurring:'sg_recurring'};
  const sections=admin?['Hoje','Alertas','Clientes','Comercial','Propostas','Contratos','Projetos','Financeiro','Mensalidades','Agenda','Documentos','Suporte','Relatórios','Pendências','Produtos SaaS']:['Hoje','Meus projetos','Pagamentos','Documentos','Suporte'];
  const clientName=id=>data.clients?.find(x=>x.id===id)?.name||'Cliente';
@@ -41,24 +50,100 @@
  recurring:[['client_id','Cliente','select',true,clientOptions],['title','Serviço mensal','text',true],['amount','Valor mensal (R$)','number',true],['due_date','Próximo vencimento','date',true],['billing_day','Dia habitual (1–31)','number',true],['active','Ativo','select',true,()=>[['true','Sim'],['false','Não']]]]
  };
  async function req(path,{method='GET',body,token,prefer}={}) {
+  if(admin&&member&&session&&!token&&!path.startsWith('/auth/'))await ensureFresh();
   const headers={apikey:cfg.publicKey,Accept:'application/json'};
-  if(token||session?.access_token)headers.Authorization='Bearer '+(token||session.access_token);
+  if(token||(!path.startsWith('/auth/v1/token')&&session?.access_token))headers.Authorization='Bearer '+(token||session.access_token);
   if(body!==undefined)headers['Content-Type']='application/json';if(prefer)headers.Prefer=prefer;
   const r=await fetch(cfg.url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'omit'});
   if(!r.ok&&path.startsWith('/functions/v1/')){const err=await r.json().catch(()=>null);throw new Error(err?.error||'Não foi possível gerenciar o acesso agora.');}
-  if(!r.ok)throw new Error(r.status===401?'Sessão expirada ou credenciais inválidas.':r.status===403?'Você não tem permissão para esta ação.':'Não foi possível concluir. Confira os campos ou tente novamente.');
+  if(!r.ok)throw authError(r.status===401?'Sessão expirada ou credenciais inválidas.':r.status===403?'Você não tem permissão para esta ação.':'Não foi possível concluir. Confira os campos ou tente novamente.',r.status);
   const result=await r.text();return result?JSON.parse(result):null;
  }
- async function connect(email,password){
-  session=await req('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
-  const user=await req('/auth/v1/user');
-  const rows=await req('/rest/v1/sg_members?select=role,client_id,must_change_password&user_id=eq.'+encodeURIComponent(user.id));
-  member=rows[0];
-  if(!member||member.role!==(admin?'admin':'client'))throw new Error('Acesso não autorizado para esta área.');
+ async function verifyUser(token){
+  const user=await req('/auth/v1/user',{token});
+  const rows=await req('/rest/v1/sg_members?select=role,client_id,must_change_password&user_id=eq.'+encodeURIComponent(user.id),{token});
+  const role=rows[0];if(!role||role.role!==(admin?'admin':'client'))throw authError('Acesso não autorizado para esta área.',403);
+  return {id:user.id,role};
+ }
+ function scheduleRefresh(delay){
+  clearTimeout(expiryTimer);
+  if(!admin||!session?.refresh_token)return;
+  expiryTimer=setTimeout(()=>{if(!session)return;ensureFresh(true).catch(()=>{});},delay??Math.max(1000,session.expiresAt-Date.now()-60000));
+ }
+ function resetAuth(message=''){
+  ++authGeneration;refreshFlight=null;clearTimeout(expiryTimer);forgetRefresh();session=null;member=null;userId=null;data={};accessMap=new Map();accessReady=false;
+  if(dialog?.open)dialog.close();login(message);
+ }
+ async function ensureFresh(force=false){
+  if(!admin||!session?.refresh_token)return;
+  if(remembered&&!loadRefresh()){resetAuth('Sessão encerrada.');throw authError('Entre novamente.',401);}
+  if(!force&&session.expiresAt>Date.now()+60000)return;
+  if(refreshFlight)return refreshFlight;
+  const active=session,generation=authGeneration;
+  const job=withRefreshLock(async()=>{
+   if(active!==session||generation!==authGeneration)throw authError('Sessão encerrada.',401);
+   const token=loadRefresh()||active.refresh_token;
+   const next=await req('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:token}});
+   if(active!==session||generation!==authGeneration)throw authError('Sessão encerrada.',401);
+   if(remembered&&!loadRefresh())throw authError('Sessão encerrada.',401);
+   if(!next?.access_token||!next?.refresh_token)throw authError('Sessão inválida.',401);
+   if(next.user?.id&&next.user.id!==userId)throw authError('A conta mudou. Entre novamente.',403);
+   saveRefresh(next.refresh_token);
+   const verified=await verifyUser(next.access_token);
+   if(active!==session||generation!==authGeneration)throw authError('Sessão encerrada.',401);
+   if(userId!==verified.id)throw authError('A conta mudou. Entre novamente.',403);
+   Object.assign(active,next,{expiresAt:expiryOf(next)});member=verified.role;saveRefresh(next.refresh_token);scheduleRefresh();
+  });
+  refreshFlight=job;
+  try{await job;}catch(e){
+   if(active===session&&generation===authGeneration){
+    if(invalidAuth(e))resetAuth('Sua sessão foi encerrada. Entre novamente.');
+    else scheduleRefresh(15000);
+   }
+   throw e;
+  }finally{if(refreshFlight===job)refreshFlight=null;}
+ }
+ async function openSession(tokens,restoring=false){
+  const verified=await verifyUser(tokens.access_token);
+  session=Object.assign(tokens,{expiresAt:expiryOf(tokens)});member=verified.role;userId=verified.id;
+  if(admin&&!restoring)saveRefresh(tokens.refresh_token);
   if(!admin&&member.must_change_password){clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>logout(),Math.max(1000,(session.expires_in||3600)*1000-3000));passwordChange(true);return;}
   await reload();
   if(!admin&&!data.clients.length)throw new Error('Seu acesso está desativado. Entre em contato com a SoftGestão.');
-  view=admin&&window.location?.hash==='#alertas'?'Alertas':'Hoje'; shell(); render(); clearTimeout(expiryTimer); expiryTimer=setTimeout(()=>{logout();},Math.max(1000,Math.min(3600000,(session.expires_in||3600)*1000-3000)));
+  view=admin&&window.location?.hash==='#alertas'?'Alertas':'Hoje';shell();render();
+  if(admin&&session.refresh_token)scheduleRefresh();else{clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>logout(),Math.max(1000,Math.min(3600000,(session.expires_in||3600)*1000-3000)));}
+ }
+ async function connect(email,password){
+  const tokens=await req('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
+  await openSession(tokens);
+ }
+ async function restoreSession(){
+  if(!valid||!admin||!loadRefresh()){login();return;}
+  const generation=++authGeneration;
+  const panel=el('main','login');panel.id='main';add(panel,logo(),el('h1','','Abrindo seu painel…'),el('p','muted','Restabelecendo sua sessão protegida.'));app.replaceChildren(panel);
+  try{
+   const tokens=await withRefreshLock(async()=>{
+    const token=loadRefresh();if(!token)throw authError('Sessão encerrada.',401);
+    const next=await req('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:token}});
+    if(generation!==authGeneration||!loadRefresh())throw authError('Sessão encerrada.',401);
+    if(!next?.access_token||!next?.refresh_token)throw authError('Sessão inválida.',401);
+    // O Auth rotaciona o refresh token. Guarde o novo antes de consultar os dados.
+    saveRefresh(next.refresh_token);
+    return next;
+   });
+   if(generation!==authGeneration||!loadRefresh())throw authError('Sessão encerrada.',401);
+   await openSession(tokens,true);
+  }catch(e){
+   if(generation!==authGeneration)return;
+   session=null;member=null;userId=null;data={};clearTimeout(expiryTimer);
+   if(invalidAuth(e)){resetAuth('Sua sessão foi encerrada. Entre novamente.');return;}
+   panel.replaceChildren(logo(),el('h1','','Não foi possível conectar'),el('p','muted','Confira sua internet e tente novamente. Sua sessão continua salva neste aparelho.'),button('Tentar novamente',restoreSession,true),button('Sair',logout));app.replaceChildren(panel);
+  }
+ }
+ if(admin&&typeof window.addEventListener==='function'){
+  window.addEventListener('focus',()=>{if(session&&member)ensureFresh().catch(()=>{});});
+  window.addEventListener('storage',e=>{if(e.key===sessionKey&&e.newValue===null&&session&&!loadRefresh())resetAuth('Sessão encerrada.');});
+  if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&member)ensureFresh().catch(()=>{});});
  }
  async function reload(){
   const keys=admin?Object.keys(tables):['clients','projects','finance','tickets'];
@@ -67,7 +152,7 @@
   }));data=Object.fromEntries(pairs);
   if(admin){try{const result=await accessRequest('status');accessMap=new Map(result.access.map(x=>[x.client_id,x]));accessReady=true;}catch{accessReady=false;accessMap=new Map();}}
  }
- async function logout(){clearTimeout(expiryTimer);const token=session?.access_token;session=null;member=null;data={};accessMap=new Map();accessReady=false;if(dialog?.open)dialog.close();login();if(token)try{await req('/auth/v1/logout',{method:'POST',token});}catch{}}
+ async function logout(){const token=session?.access_token;resetAuth();if(token)try{await req('/auth/v1/logout'+(admin?'?scope=local':''),{method:'POST',token});}catch{}}
  function login(message=''){
   app.replaceChildren();const m=el('main','login');m.id='main';
   add(m,logo(),el('div','tag',admin?'ACESSO ADMINISTRATIVO':'ÁREA DO CLIENTE'),el('h1','',admin?'Sua empresa, em ordem.':'Acompanhe seu projeto.'),el('p','muted',admin?'Entre para organizar clientes, prazos e recebimentos.':'Veja o andamento, os pagamentos e fale com a SoftGestão.'));
@@ -77,7 +162,7 @@
    const form=el('form');const email=el('input');email.type='email';email.required=true;email.autocomplete='username';const pw=el('input');pw.type='password';pw.required=true;pw.autocomplete='current-password';
    const go=el('button','btn primary','Entrar');go.type='submit';
    add(form,add(el('label','field'),el('span','','E-mail'),email),add(el('label','field'),el('span','','Senha'),pw),go);
-   form.addEventListener('submit',async e=>{e.preventDefault();go.disabled=true;go.textContent='Entrando…';alert.textContent='';try{await connect(email.value,pw.value);}catch(err){session=null;member=null;data={};alert.textContent=err.message;alert.className='notice error';}finally{pw.value='';go.disabled=false;go.textContent='Entrar';}});
+   form.addEventListener('submit',async e=>{e.preventDefault();go.disabled=true;go.textContent='Entrando…';alert.textContent='';try{await connect(email.value,pw.value);}catch(err){session=null;member=null;userId=null;data={};clearTimeout(expiryTimer);if(admin&&invalidAuth(err))forgetRefresh();alert.textContent=err.message;alert.className='notice error';}finally{pw.value='';go.disabled=false;go.textContent='Entrar';}});
    m.append(form);
   }
   add(m,el('p','muted','Precisa de um acesso? Fale com a SoftGestão pelo site.'),link('Voltar ao site','/'));app.append(m);
@@ -255,7 +340,7 @@
     }
     if(!supported){deviceStatus.textContent='Este navegador não disponibiliza notificações neste modo. No iPhone, instale o painel na tela inicial antes de ativar.';return;}
     if(!data.configured){deviceStatus.textContent='O envio de notificações ainda aguarda configuração no servidor. A central de alertas funciona independentemente.';return;}
-    const enabled=!!data.device_registered&&Notification.permission==='granted';
+    const enabled=!!subscription&&!!data.device_registered&&Notification.permission==='granted';
     deviceStatus.textContent=enabled?'Notificações ativadas neste aparelho.':Notification.permission==='denied'?'Permissão bloqueada. Autorize as notificações nas configurações do navegador ou do sistema.':'Notificações ainda não ativadas neste aparelho.';
     const actions=el('div','row');controls.append(actions);
     if(!enabled){
@@ -276,9 +361,12 @@
     }
     if(data.device_registered&&subscription){
      actions.append(button('Desativar neste aparelho',async()=>{try{await alertRequest('unsubscribe',{endpoint:subscription.endpoint});await subscription.unsubscribe();if(current())render();}catch(e){if(current())deviceStatus.textContent=e.message;}}));
-     if(enabled)actions.append(button('Enviar notificação de teste',async()=>{
-      try{await alertRequest('test',{endpoint:subscription.endpoint});if(current())deviceStatus.textContent='Teste aceito pelo serviço de notificações. Confira a tela do celular.';}catch(e){if(current())deviceStatus.textContent=e.message;}
-     }));
+     if(enabled){
+      const testPush=button('Enviar notificação de teste',async()=>{
+       if(testPush.disabled)return;testPush.disabled=true;testPush.textContent='Enviando teste…';
+       try{const result=await alertRequest('test',{endpoint:subscription.endpoint});if(current())deviceStatus.textContent=result?.accepted?'Teste aceito pelo serviço de notificações. Confira a central de notificações do celular.':'O teste não foi confirmado pelo serviço.';}catch(e){if(current())deviceStatus.textContent=e.message;}finally{testPush.disabled=false;testPush.textContent='Enviar notificação de teste';}
+      },true);actions.append(testPush);
+     }
     }
     controls.append(el('p','alert-hint','Ative apenas em aparelhos pessoais. Os avisos continuam após fechar ou sair do painel; use Desativar neste aparelho para interrompê-los.'));
    }catch{if(current()){deviceStatus.textContent='O serviço protegido de notificações ainda não está disponível. Nenhuma ativação foi realizada.';historyStatus.textContent='A central de alertas aguarda integração com o servidor. Nenhum dado fictício é exibido.';}}
@@ -380,7 +468,7 @@
  const allowedFiles=new Set(['application/pdf','image/png','image/jpeg','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
  const filePath=(cid,name)=>[cid,name].map(encodeURIComponent).join('/');
  async function storageFetch(path,options={}){
-  if(!session?.access_token)throw Error('Entre novamente.');const headers={apikey:cfg.publicKey,Authorization:'Bearer '+session.access_token,...options.headers};
+  if(!session?.access_token)throw Error('Entre novamente.');if(admin)await ensureFresh();const headers={apikey:cfg.publicKey,Authorization:'Bearer '+session.access_token,...options.headers};
   const r=await fetch(cfg.url+'/storage/v1/'+path,{...options,headers,cache:'no-store',credentials:'omit'});if(!r.ok)throw Error('Não foi possível acessar o arquivo. Confira a permissão e o limite de tamanho.');return r;
  }
  function documentsView(){
@@ -441,5 +529,5 @@
   app.replaceChildren(panel);
   form.addEventListener('submit',async e=>{e.preventDefault();if(password.value!==again.value){err.textContent='As senhas não coincidem.';return;}save.disabled=true;try{await accessRequest('change-password',{password:password.value});password.value='';again.value='';await logout();login('Senha atualizada. Entre novamente com sua nova senha.');}catch(e){err.textContent=e.message;}finally{save.disabled=false;}});
  }
- login();
+ if(admin&&valid&&loadRefresh())restoreSession();else login();
 })();
