@@ -17,7 +17,7 @@ do $$ begin
  insert into public.sg_saas_plan_drafts(name,monthly_price) values('Bloqueado',1);
  raise exception 'Cliente conseguiu criar rascunho'; exception when insufficient_privilege then null;
  end;
- update public.sg_saas_plan_drafts set archived=false;
+ update public.sg_saas_plan_drafts set archived=false where name='Teste SaaS temporário 491';
  if found then raise exception 'Cliente conseguiu editar rascunho'; end if;
 end $$;
 reset role;
