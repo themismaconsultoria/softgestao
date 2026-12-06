@@ -267,9 +267,27 @@
     liveArea.append(add(el('div','cards'),metric('Espaços salvos',d.workspace_count,'Registros no banco do Connect'),metric('Atualizados em 7 dias',d.workspaces_updated_7d,'Espaços com sincronização recente')),el('p','muted','Última sincronização: '+(d.last_sync_at?fmt(d.last_sync_at):'Nenhuma registrada.')));
    }catch{if(current()){liveStatus.textContent='Integração de dados ainda indisponível. Nenhuma métrica foi estimada.';liveArea.replaceChildren();}}
   })();
+  const activeArea=el('div','list'),activeStatus=el('p','notice','Carregando gestão comercial…');
+  activeStatus.setAttribute('role','status');
+  const activeBox=box('Gestão comercial do Connect',el('p','muted','Configure planos e libere acessos manuais. Nenhuma ação gera cobrança ou registra venda.'),activeStatus,activeArea);
+  main.append(activeBox);
+  (async()=>{
+   try{
+    const result=await req('/functions/v1/connect-commercial');if(!current())return;
+    if(!Array.isArray(result.catalog)||!Array.isArray(result.companies))throw Error('Resposta inválida.');
+    activeStatus.textContent='Dados reais do Connect. Acessos manuais não são assinaturas pagas.';
+    activeArea.append(el('h3','','Catálogo comercial'));
+    for(const p of result.catalog){activeArea.append(add(el('article','item'),add(el('div'),el('h3','',p.name),el('p','muted',p.priceCents===null?'Preço a definir':money(p.priceCents/100)+' / mês'),el('p','muted',p.contacts+' contatos · '+p.campaigns+' campanhas · '+p.automations+' automações · '+p.deals+' oportunidades · '+p.seats+' pessoas')),button('Configurar',()=>connectCommercialEdit(p,null,result.catalog))));}
+    activeArea.append(el('h3','','Empresas e acessos'));
+    if(!result.companies.length)activeArea.append(el('p','empty','Nenhuma empresa cadastrada no Connect.'));
+    const labels={development:'Desenvolvimento',trial:'Degustação',manual:'Acesso manual',expired:'Expirado',suspended:'Suspenso',canceled:'Cancelado'};
+    for(const c of result.companies){const row=add(el('article','item'),add(el('div'),el('h3','',c.name),el('span','tag',labels[c.status]||'Indisponível'),el('p','muted',c.ends_at?'Vencimento: '+fmt(c.ends_at):'Sem acesso comercial atribuído')),button('Gerenciar acesso',()=>connectCommercialEdit(null,c,result.catalog)));activeArea.append(row);}
+    if(result.companies.length>=200)activeArea.append(el('p','muted','Exibindo as 200 empresas mais recentes.'));
+   }catch{if(current()){activeStatus.textContent='Gestão comercial aguardando ativação da integração segura. Nenhum dado foi alterado.';activeArea.replaceChildren();}}
+  })();
   const plans=box('Planos comerciais',el('p','muted','Defina rascunhos de preço e descrição para análise interna. Eles não liberam acessos, publicam ofertas nem geram cobranças.'));
   const area=el('div','list'),status=el('p','notice','Carregando rascunhos…');status.setAttribute('role','status');add(plans,status,area);
-  main.append(overview,statusBox,plans,box('Próximo passo',el('p','','Conectar a administração de assinantes e os indicadores ao banco exclusivo do Connect por uma API segura.'),el('p','muted','O painel institucional continua sendo a central de gestão. O produto permanece independente.')));
+  main.append(overview,statusBox,plans,box('Próximo passo',el('p','','Ativar a gestão comercial segura e, depois, integrar pagamentos reais.'),el('p','muted','O painel institucional continua sendo a central de gestão. O produto permanece independente.')));
   (async()=>{
    try{
     const rows=await req('/rest/v1/sg_saas_plan_drafts?select=id,name,monthly_price,description,archived&product=eq.connect&order=created_at.desc&limit=100');
@@ -281,6 +299,32 @@
     for(const row of rows){area.append(add(el('article','item'),add(el('div'),el('h3','',row.name),el('strong','',money(row.monthly_price)+' / mês'),el('p','',row.description||'Sem descrição'),el('span','tag',row.archived?'Arquivado':'Rascunho')),button('Editar rascunho',()=>saasPlanEdit(row))));}
    }catch{if(current()){status.textContent='O catálogo protegido ainda não está disponível. Nenhum dado foi alterado.';status.className='notice';area.replaceChildren();}}
   })();
+ }
+ function connectCommercialEdit(plan,company,catalog){
+  if(!admin||member?.role!=='admin'||!session)return;
+  const currentSession=session;dialog.replaceChildren();
+  const title=el('h2','',plan?'Configurar '+plan.name:'Gerenciar '+company.name);title.id='dialog-title';dialog.setAttribute('aria-labelledby',title.id);
+  const form=el('form'),err=el('p','notice error');err.setAttribute('role','alert');
+  const field=(label,input)=>add(el('label','field'),el('span','',label),input);
+  const numeric=(value,min,max,step='1')=>{const input=el('input');input.type='number';input.min=String(min);input.max=String(max);input.step=step;input.value=value===null?'':String(value);return input;};
+  const select=options=>{const input=el('select');for(const [id,name] of options){const option=el('option','',name);option.value=id;input.append(option);}return input;};
+  let build;
+  if(plan){
+   const price=numeric(plan.priceCents===null?null:plan.priceCents/100,0,100000,'0.01');form.append(field('Preço mensal (R$) — deixe vazio para definir depois',price));
+   const specs=[['contacts','Contatos',2000],['campaigns','Campanhas armazenadas',500],['automations','Automações armazenadas',500],['deals','Oportunidades',1000],['seats','Pessoas da equipe',100]];
+   const fields={};for(const [key,label,max] of specs){fields[key]=numeric(plan[key],1,max);fields[key].required=true;form.append(field(label,fields[key]));}
+   build=()=>({action:'configure_plan',planId:plan.id,priceCents:price.value===''?null:Math.round(Number(price.value)*100),...Object.fromEntries(specs.map(([key])=>[key,Number(fields[key].value)]))});
+  }else{
+   const action=select([['grant_manual','Liberar acesso manual'],['suspend','Suspender acesso'],['cancel','Cancelar acesso']]),selected=select(catalog.map(p=>[p.id,p.name])),days=numeric(30,1,366);days.required=true;
+   const details=add(el('div'),field('Plano',selected),field('Dias de acesso',days));action.addEventListener('change',()=>{details.hidden=action.value!=='grant_manual';days.disabled=details.hidden;selected.disabled=details.hidden;});
+   form.append(field('Ação',action),details,el('p','muted','Suspender ou cancelar preserva os dados em modo de consulta.'));
+   build=()=>action.value==='grant_manual'?{action:action.value,companyId:company.id,planId:selected.value,days:Number(days.value)}:{action:action.value,companyId:company.id};
+  }
+  const save=el('button','btn primary','Confirmar alteração');save.type='submit';
+  form.append(err,add(el('div','form-footer'),button('Voltar',()=>dialog.close()),save));
+  add(dialog,title,el('p','muted','Ação administrativa sem cobrança. Alterações no catálogo afetam novas concessões; limites existentes são preservados.'),form);
+  form.addEventListener('submit',async e=>{e.preventDefault();if(session!==currentSession)return;save.disabled=true;err.textContent='';try{await req('/functions/v1/connect-commercial',{method:'POST',body:build()});if(session!==currentSession)return;dialog.close();render('Gestão comercial atualizada.');}catch(e){err.textContent=e.message||'Não foi possível atualizar.';}finally{save.disabled=false;}});
+  dialog.showModal();
  }
  function saasPlanEdit(record){
   if(!admin||member?.role!=='admin'||!session)return;
