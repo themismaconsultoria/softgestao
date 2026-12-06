@@ -13,7 +13,7 @@
  const button=(label,fn,primary=false)=>{const b=el('button','btn'+(primary?' primary':''),label);b.type='button';b.addEventListener('click',fn);return b;};
  const link=(label,href)=>{const a=el('a','btn',label);a.href=href;return a;};
  const logo=()=>{const i=el('img');i.src='/assets/softgestao-logo-small.webp';i.alt='SoftGestão';i.width=48;i.height=48;return i;};
- let session=null,member=null, data={},view='Hoje', main, nav, notice, dialog, saving=false;
+ let session=null,member=null, data={},view='Hoje', main, nav, notice, dialog, mobileMenu, saving=false;
  let saasRender=0, alertsRender=0, installPrompt=null, pwaRegistration=null;
  const hasBrowser=typeof navigator!=='undefined';
  if(admin&&hasBrowser&&'serviceWorker' in navigator){
@@ -85,10 +85,18 @@
  function shell(){
   app.replaceChildren();
   const layout=el('div','layout'),side=el('aside');nav=el('nav');nav.setAttribute('aria-label','Menu principal');
-  add(side,add(el('div','brand'),logo(),add(el('div','','SoftGestão'),el('small','',admin?'Administração':'Área do cliente'))),nav,add(el('div','side-bottom'),...(!admin?[button('Alterar senha',()=>passwordChange(false))]:[]),button('Sair',logout),el('p','muted','Sessão protegida')));
+  side.append(add(el('div','brand'),logo(),add(el('div','','SoftGestão'),el('small','',admin?'Administração':'Área do cliente'))));
+  if(admin){
+   mobileMenu=button('☰ Menu',()=>setMobileMenu(mobileMenu.getAttribute('aria-expanded')!=='true'));
+   mobileMenu.className='btn mobile-menu';mobileMenu.setAttribute('aria-expanded','false');mobileMenu.setAttribute('aria-controls','admin-navigation admin-session');
+   nav.id='admin-navigation';side.append(mobileMenu);
+   side.addEventListener('keydown',e=>{if(e.key==='Escape'&&mobileMenu.getAttribute('aria-expanded')==='true'){setMobileMenu(false);mobileMenu.focus();}});
+  }
+  const bottom=add(el('div','side-bottom'),...(!admin?[button('Alterar senha',()=>passwordChange(false))]:[]),button('Sair',logout),el('p','muted','Sessão protegida'));if(admin)bottom.id='admin-session';
+  add(side,nav,bottom);
   main=el('main','workspace');main.id='main';main.tabIndex=-1;
   dialog=el('dialog');dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault();});add(layout,side,main);add(app,layout,dialog);
-  for(const s of sections){const b=el('button','',s);b.type='button';b.onclick=()=>{view=s;render();main.focus();};nav.append(b);}
+  for(const s of sections){const b=el('button','',s);b.type='button';b.onclick=()=>change(s);nav.append(b);}
  }
  function box(title,...children){return add(el('section','box'),el('h2','',title),...children);}
  function metric(title,value,description){return add(el('div','card'),el('small','',title),el('strong','',value),el('small','',description));}
@@ -125,7 +133,8 @@
   return [add(el('section','welcome'),add(el('div'),el('p','tag','CENTRAL DE COMANDO'),el('h2','','Sua empresa, em ordem.'),el('p','muted','Comece pelas ações rápidas. Suas prioridades, clientes e valores em uma única tela.')),button('Gerenciar acessos',()=>change('Clientes'),true)),box('Ações rápidas',add(el('div','row'),button('+ Cliente',()=>edit('clients'),true),button('+ Projeto',()=>edit('projects')),button('+ Cobrança',()=>edit('finance')),button('+ Tarefa',()=>edit('tasks')),button('+ Proposta',()=>edit('proposals')),button('Ver pendências',()=>change('Pendências')),button('Alertas e aplicativo',()=>change('Alertas')))),cards,...(accessReady?[chart('Acessos dos clientes',[['Sem acesso',data.clients.filter(x=>x.active&&!accessMap.has(x.id)).length],['Primeiro acesso pendente',data.clients.filter(x=>x.active&&accessMap.get(x.id)?.must_change_password).length],['Liberados',data.clients.filter(x=>x.active&&accessMap.has(x.id)&&!accessMap.get(x.id).must_change_password).length],['Bloqueados',data.clients.filter(x=>!x.active).length]])]:[]),add(el('div','grid'),chart('Situação dos projetos',statuses.projects.map(s=>[s,data.projects.filter(x=>x.status===s).length])),chart('Funil comercial',statuses.leads.map(s=>[s,data.leads.filter(x=>x.status===s).length]))),add(el('div','grid'),chart('Cobranças por situação',statuses.finance.map(s=>[s,data.finance.filter(x=>x.status===s).length])),box('Próximos contatos',list(data.leads.filter(x=>!['Ganho','Perdido'].includes(x.status)&&x.due_date&&x.due_date<=day()),'Nenhum contato pendente para hoje.',x=>item('leads',x)))),box('Prioridades de hoje',list(urgent,'Nenhuma tarefa urgente ou vencida.',x=>item('tasks',x)),list(overdue,'Nenhuma cobrança vencida.',x=>item('finance',x)),list(open,'Nenhum chamado aguardando.',x=>item('tickets',x)))];
  }
  const pages={'Clientes':['clients','Novo cliente','Cadastro e contatos em um só lugar.'],'Projetos':['projects','Novo projeto','Atualize uma vez e o cliente vê o andamento.'],'Comercial':['leads','Novo contato','Leads, propostas e próximas ações.'],'Financeiro':['finance','Nova cobrança','Acompanhe valores e vencimentos, sem duplicar trabalho.'],'Suporte':['tickets','Novo chamado','Solicitações e respostas.'],'Agenda':['tasks','Nova tarefa','Organize os próximos passos.'],'Meus projetos':['projects',null,'Veja os prazos e próximos passos.'],'Pagamentos':['finance',null,'Consulte suas cobranças e pagamentos.'],'Propostas':['proposals','Nova proposta','Crie orçamentos profissionais e gere o PDF sem sair do painel.'],'Contratos':['contracts','Novo contrato','Registre vigências, valores e situação de assinatura.'],'Mensalidades':['recurring','Novo serviço mensal','Gere cobranças mensais sem duplicar o vencimento.'],'Documentos':[null,null,'Compartilhe arquivos com segurança.'],'Relatórios':[null,null,'Veja receitas, despesas e desempenho comercial.'],'Pendências':[null,null,'Prazos e ações que precisam da sua atenção.'],'Produtos SaaS':[null,null,'Gerencie os produtos da SoftGestão em um único lugar.'],'Alertas':[null,null,'Receba avisos de compras e problemas, em qualquer lugar.']};
- function change(v){view=v;render();main.focus();}
+ function setMobileMenu(open){if(!mobileMenu)return;mobileMenu.setAttribute('aria-expanded',String(open));mobileMenu.textContent=open?'✕ Fechar':'☰ Menu';}
+ function change(v){view=v;if(admin)setMobileMenu(false);render();main.focus();if(admin&&window.matchMedia?.('(max-width: 920px)').matches)window.scrollTo({top:0,behavior:'instant'});}
  function render(msg=''){
   main.replaceChildren();Array.from(nav.children).forEach(b=>{if(b.textContent===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   const row=el('header','top');add(row,add(el('div'),el('p','tag',admin?'GESTÃO SOFTGESTÃO':'SEU ATENDIMENTO'),el('h1','',view==='Hoje'?(admin?'Visão geral de hoje':'Visão geral'):view),el('p','muted',view==='Hoje'?(admin?'Tudo o que importa, em um só lugar.':'Informações atualizadas pela equipe.'):pages[view][2])),button('Atualizar dados',async()=>{if(admin&&['Produtos SaaS','Alertas'].includes(view)){render();return;}try{await reload();render('Dados atualizados.');}catch(e){show(e.message,true);}}));
@@ -355,8 +364,8 @@
   const picker=el('input');picker.type='month';picker.value=day().slice(0,7);picker.setAttribute('aria-label','Mês da agenda');const panel=el('div');const draw=()=>{
    const m=picker.value;if(!m)return;const [y,mo]=m.split('-').map(Number);const calendar=el('div','calendar');for(const wd of ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'])calendar.append(el('strong','weekday',wd));
    for(let i=0;i<new Date(y,mo-1,1).getDay();i++)calendar.append(el('div','calendar-spacer'));
-   const events=agendaEntries().filter(a=>a.day.startsWith(m));for(let d=1;d<=new Date(y,mo,0).getDate();d++){const dt=m+'-'+String(d).padStart(2,'0');const list=events.filter(e=>e.day===dt);const cell=add(el('div','calendar-day'+(dt===day()?' current':'')),el('strong','',String(d)));for(const e of list)cell.append(button(e.label+': '+(e.x.title||e.x.name),()=>edit(e.kind,e.x)));calendar.append(cell);}
-   panel.replaceChildren(calendar,box('Compromissos do mês',list(events,'Nenhum compromisso registrado.',e=>add(el('article','item'),add(el('div'),el('h3','',e.x.title||e.x.name),info('Data',date(e.day)),info('Tipo',e.label)),button('Abrir',()=>edit(e.kind,e.x))))));
+   const events=agendaEntries().filter(a=>a.day.startsWith(m));for(let d=1;d<=new Date(y,mo,0).getDate();d++){const dt=m+'-'+String(d).padStart(2,'0');const list=events.filter(e=>e.day===dt);const cell=add(el('div','calendar-day'+(dt===day()?' current':'')),el('strong','',String(d)));for(const e of list){const event=button(e.label+': '+(e.x.title||e.x.name),()=>edit(e.kind,e.x));event.setAttribute('aria-label',e.label+': '+(e.x.title||e.x.name));cell.append(event);}calendar.append(cell);}
+   panel.replaceChildren(calendar,el('p','muted calendar-mobile-hint','Os pontos dourados indicam dias com compromissos. Abra os detalhes na lista abaixo.'),box('Compromissos do mês',list(events,'Nenhum compromisso registrado.',e=>add(el('article','item'),add(el('div'),el('h3','',e.x.title||e.x.name),info('Data',date(e.day)),info('Tipo',e.label)),button('Abrir',()=>edit(e.kind,e.x))))));
   };picker.addEventListener('change',draw);draw();main.append(box('Calendário',add(el('div','row'),button('+ Compromisso',()=>edit('tasks'),true),picker),panel));
  }
  function pendingView(){

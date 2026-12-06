@@ -1,7 +1,7 @@
 const test=require('node:test'), assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 class Node{
  constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.textContent='';this.value='';this.attrs={};this.handlers={};this.className='';}
- append(...children){this.children.push(...children)}replaceChildren(...children){this.children=children}setAttribute(k,v){this.attrs[k]=v}removeAttribute(k){delete this.attrs[k]}addEventListener(e,h){this.handlers[e]=h}focus(){}showModal(){this.open=true}close(){this.open=false}
+ append(...children){this.children.push(...children)}replaceChildren(...children){this.children=children}setAttribute(k,v){this.attrs[k]=v}getAttribute(k){return this.attrs[k]??null}removeAttribute(k){delete this.attrs[k]}addEventListener(e,h){this.handlers[e]=h}focus(){}showModal(){this.open=true}close(){this.open=false}
 }
 const all=(n,fn)=>[...(fn(n)?[n]:[]),...n.children.flatMap(c=>all(c,fn))];
 const code=fs.readFileSync('portal/app.js','utf8');
@@ -72,4 +72,19 @@ test('alertas exclusivos do admin e indisponibilidade não exibe métricas falsa
  assert.ok(all(a.app,n=>n.textContent.includes('aguarda integração')).length);
  const c=await create('cliente');assert.ok(!all(c.app,n=>n.textContent==='Alertas').length);
  assert.ok(!c.requests.some(x=>x.path.endsWith('admin-alerts')));
+});
+
+test('menu móvel administrativo abre, fecha, mantém todos os módulos e não aparece no cliente',async()=>{
+ const a=await create('admin');
+ const toggle=all(a.app,n=>n.className==='btn mobile-menu')[0];
+ assert.equal(toggle.attrs['aria-expanded'],'false');
+ assert.equal(toggle.attrs['aria-controls'],'admin-navigation admin-session');
+ toggle.handlers.click();assert.equal(toggle.attrs['aria-expanded'],'true');
+ const nav=all(a.app,n=>n.id==='admin-navigation')[0];assert.equal(nav.children.length,15);
+ a.navigate('Alertas');assert.equal(toggle.attrs['aria-expanded'],'false');
+ assert.ok(nav.children.find(n=>n.textContent==='Alertas').attrs['aria-current']==='page');
+ toggle.handlers.click();all(a.app,n=>n.tagName==='ASIDE')[0].handlers.keydown({key:'Escape'});
+ assert.equal(toggle.attrs['aria-expanded'],'false');
+ assert.ok(all(a.app,n=>n.textContent==='Sair').length);
+ const client=await create('cliente');assert.equal(all(client.app,n=>n.className==='btn mobile-menu').length,0);
 });
