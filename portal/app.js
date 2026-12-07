@@ -279,6 +279,51 @@
   return card;
  }
  // Apenas catálogo comercial interno. Nenhum dado de campanha ou assinante é copiado para este banco.
+ function connectSupportBox(current){
+  const statuses={open:'Aberto',in_progress:'Em atendimento',resolved:'Resolvido'},priorities={normal:'Normal',high:'Alta',urgent:'Urgente'};
+  const status=el('p','notice','Consultando chamados…');status.setAttribute('role','status');
+  const region=el('div','list'),detail=el('div'),filter=el('select');
+  filter.setAttribute('aria-label','Filtrar chamados do Connect');
+  for(const [value,label] of [['open','Abertos'],['in_progress','Em atendimento'],['resolved','Resolvidos'],['','Todos']]){const o=el('option','',label);o.value=value;filter.append(o);}
+  const card=box('Suporte do Connect',el('p','muted','Chamados enviados por proprietários de empresas do Connect. O plano exibido corresponde ao momento da abertura.'),add(el('div','row'),filter,button('Atualizar',()=>load())),status,region,detail);
+  let listSeq=0,detailSeq=0;
+  const valid=t=>t&&/^[a-f0-9-]{36}$/i.test(t.id)&&typeof t.title==='string'&&typeof t.company_name==='string'&&Object.hasOwn(statuses,t.status)&&Object.hasOwn(priorities,t.priority)&&Number.isSafeInteger(t.revision)&&t.revision>0;
+  const fmt=x=>new Date(x).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});
+  async function load(){
+   const seq=++listSeq;++detailSeq;detail.replaceChildren();region.replaceChildren();status.textContent='Consultando chamados…';
+   try{
+    const d=await req('/functions/v1/connect-support'+(filter.value?'?status='+encodeURIComponent(filter.value):''));
+    if(!current()||seq!==listSeq)return;
+    if(!Array.isArray(d.tickets)||d.tickets.length>100||!d.tickets.every(valid))throw Error('Resposta inválida.');
+    status.textContent=d.tickets.length===100?'100 chamados mais recentes deste filtro.':d.tickets.length+' chamado(s) neste filtro.';
+    if(!d.tickets.length)region.append(el('p','muted','Nenhum chamado neste filtro.'));
+    for(const t of d.tickets){
+     region.append(add(el('article','item'),add(el('div'),el('h3','',t.title),el('p','',t.company_name+' · '+(priorities[t.priority])+' · '+statuses[t.status]),el('p','muted',fmt(t.updated_at))),button('Abrir chamado',()=>open(t.id))));
+    }
+   }catch(e){if(current()&&seq===listSeq)status.textContent=e.message;}
+  }
+  async function open(id){
+   const seq=++detailSeq;detail.replaceChildren(el('p','notice','Consultando histórico…'));
+   try{
+    const d=await req('/functions/v1/connect-support?id='+encodeURIComponent(id));
+    if(!current()||seq!==detailSeq)return;
+    const t=d.ticket;if(!valid(t)||t.id!==id||!Array.isArray(d.events)||d.events.length>500)throw Error('Resposta inválida.');
+    const hist=el('div','list');
+    for(const x of d.events)hist.append(add(el('article','item'),add(el('div'),el('h3','',x.actor_type==='admin'?'Equipe SoftGestão':'Cliente'),el('p','muted',fmt(x.created_at)+' · '+(statuses[x.status]||'')+' · '+(priorities[x.priority]||'')),el('p','',x.message||'Situação atualizada'))));
+    const form=el('form'),state=el('select'),prio=el('select'),message=el('textarea'),result=el('p','notice');
+    state.setAttribute('aria-label','Situação');prio.setAttribute('aria-label','Prioridade');message.setAttribute('aria-label','Resposta ao cliente');message.maxLength=3000;message.rows=4;
+    for(const [key,label] of Object.entries(statuses)){const o=el('option','',label);o.value=key;state.append(o);}
+    for(const [key,label] of Object.entries(priorities)){const o=el('option','',label);o.value=key;prio.append(o);}
+    state.value=t.status;prio.value=t.priority;result.setAttribute('role','status');
+    const submit=el('button','btn primary','Salvar atualização');submit.type='submit';
+    form.append(add(el('label','','Situação'),state),add(el('label','','Prioridade'),prio),add(el('label','','Resposta ao cliente (opcional)'),message),result,submit);
+    form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;result.textContent='Salvando…';try{await req('/functions/v1/connect-support',{method:'POST',body:{action:'update',id:t.id,revision:t.revision,status:state.value,priority:prio.value,message:message.value}});if(current()&&seq===detailSeq){await load();await open(id)}}catch(err){if(current()&&seq===detailSeq)result.textContent=err.message;}finally{submit.disabled=false;}});
+    detail.replaceChildren(box(t.title,el('p','',t.company_name),el('p','muted','Plano na abertura: '+t.plan+' · Assinatura: '+t.subscription_status),el('p','muted','Protocolo: '+t.id),el('h3','','Histórico'),hist,el('h3','','Atualizar chamado'),form,button('Fechar',()=>{++detailSeq;detail.replaceChildren()})));
+   }catch(e){if(current()&&seq===detailSeq)detail.replaceChildren(el('p','notice',e.message));}
+  }
+  filter.addEventListener('change',load);load();return card;
+ }
+
  function saasView(){
   if(!admin||member?.role!=='admin'||!session)return;
   const version=++saasRender, currentSession=session;
@@ -310,7 +355,7 @@
   const activeArea=el('div','list'),activeStatus=el('p','notice','Carregando gestão comercial…');
   activeStatus.setAttribute('role','status');
   const activeBox=box('Gestão comercial do Connect',el('p','muted','Configure planos e libere acessos manuais. Nenhuma ação gera cobrança ou registra venda.'),activeStatus,activeArea);
-  main.append(connectMonitorBox(current),activeBox);
+  main.append(connectSupportBox(current),connectMonitorBox(current),activeBox);
   (async()=>{
    try{
     const result=await req('/functions/v1/connect-commercial');if(!current())return;
