@@ -238,6 +238,46 @@
   const search=el('input','search');search.type='search';search.placeholder='Buscar por nome ou assunto';search.setAttribute('aria-label','Buscar registros');const results=el('div');const draw=()=>{const q=search.value.toLocaleLowerCase('pt-BR');results.replaceChildren(list(data[kind].filter(x=>[x.name,x.title,x.status,admin&&x.client_id?clientName(x.client_id):''].filter(Boolean).join(' ').toLocaleLowerCase('pt-BR').includes(q)),'Nenhum registro encontrado.',x=>item(kind,x)));};search.addEventListener('input',draw);draw();main.append(box('Registros',header,search,results));
  }
 
+ const monitorLabels={
+  payment_review:['Pagamento real em revisão','Confira os pedidos antes de liberar acesso.'],
+  payment_stuck:['Checkout real sem conclusão','Revise a operação antes de criar outro pedido.'],
+  pilot_failed:['Falha registrada no piloto','Teste com a Meta; não é campanha de cliente.'],
+  pilot_uncertain:['Resultado incerto do piloto','Confira o histórico; não repita automaticamente.'],
+  pilot_unconfirmed:['Piloto sem confirmação de entrega','Aceitação da API não confirma entrega.'],
+  pilot_conflicting:['Eventos conflitantes no piloto','Confira os registros; não conclua que houve entrega.'],
+  test_payment_review:['Pagamento de teste em revisão','Não representa venda real.'],
+  simulation_overdue:['Campanhas simuladas atrasadas','Podem ser simuladas manualmente na fila.'],
+  simulation_paused:['Campanhas simuladas pausadas','Revise a fila no Connect.']
+ };
+ const monitorRules={payment_review:['attention','real_billing','billing','live_review'],payment_stuck:['attention','real_billing','billing','live_stuck'],pilot_failed:['attention','real_pilot','pilot','failed'],pilot_uncertain:['attention','real_pilot','pilot','uncertain'],pilot_unconfirmed:['attention','real_pilot','pilot','unconfirmed'],pilot_conflicting:['attention','real_pilot','pilot','conflicting'],test_payment_review:['info','test_billing','billing','test_review'],simulation_overdue:['info','simulation','queue','overdue_simulations'],simulation_paused:['info','simulation','queue','paused_simulations']};
+ function validConnectMonitor(d){
+  const count=x=>Number.isSafeInteger(x)&&x>=0;
+  if(d?.version!==1||d.scope!=='platform'||!Number.isFinite(Date.parse(d.generatedAt))||d.campaignSendingEnabled!==false||d.externalAlertsSent!==false||!Array.isArray(d.notices)||d.notices.length>9)return false;
+  if(!d.queue||!d.pilot||!d.billing||!['attempts','delivered'].every(k=>count(d.pilot[k]))||d.pilot.delivered>d.pilot.attempts||!count(d.queue.completed_simulations))return false;
+  const seen=new Set();
+  for(const n of d.notices){if(!n||typeof n.code!=='string'||!Object.hasOwn(monitorRules,n.code)||seen.has(n.code))return false;const [severity,kind,group,key]=monitorRules[n.code];if(n.severity!==severity||n.kind!==kind||!count(n.quantity)||n.quantity===0||n.quantity!==d[group][key])return false;seen.add(n.code);}
+  return Object.entries(monitorRules).every(([code,[,,group,key]])=>count(d[group][key])&&(d[group][key]===0||seen.has(code)));
+ }
+ function connectMonitorBox(current){
+  const status=el('p','notice','Consultando monitoramento…');status.setAttribute('role','status');
+  const region=el('div','list');const card=box('Monitoramento do Connect',el('p','muted','Ocorrências consultadas no servidor. O piloto é de homologação; as campanhas não enviam mensagens reais.'),status,region,button('Abrir central de alertas',()=>change('Alertas')));
+  (async()=>{
+   try{
+    const d=await req('/functions/v1/connect-overview?monitor=1');if(!current())return;
+    if(!validConnectMonitor(d))throw Error('Resposta inválida.');
+    status.textContent='Consultado em '+new Date(d.generatedAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+'.';
+    const groups=[['Operações reais de pagamento','real_billing'],['Piloto do WhatsApp (teste)','real_pilot'],['Simulações e pagamentos de teste','simulation','test_billing']];
+    for(const [title,...kinds] of groups){
+     const rows=d.notices.filter(n=>kinds.includes(n.kind));region.append(el('h3','',title));
+     if(!rows.length)region.append(el('p','muted','Nenhuma pendência registrada nesta categoria.'));
+     for(const n of rows){const [label,detail]=monitorLabels[n.code];region.append(add(el('article','item'),add(el('div'),el('h3','',label),el('p','muted',detail)),el('span','tag'+(n.kind==='real_billing'?' warn':''),String(n.quantity))));}
+    }
+    region.append(add(el('div','cards'),metric('Tentativas do piloto',d.pilot.attempts,'Envios de homologação registrados'),metric('Com evento de entrega ou leitura',d.pilot.delivered,'Confira possíveis eventos conflitantes'),metric('Campanhas simuladas',d.queue.completed_simulations,'Não representam envios reais')));
+    region.append(el('p','muted','Esta consulta não gera notificações nem altera registros. Os avisos de compras e incidentes são tratados pela central de alertas.'));
+   }catch{if(current()){status.textContent='Monitoramento indisponível. Atualize os dados para tentar novamente.';region.replaceChildren();}}
+  })();
+  return card;
+ }
  // Apenas catálogo comercial interno. Nenhum dado de campanha ou assinante é copiado para este banco.
  function saasView(){
   if(!admin||member?.role!=='admin'||!session)return;
@@ -250,7 +290,7 @@
    ['Ambiente e dados','Base própria do Connect. Sincronização hospedada ainda em validação.','Em validação'],
    ['Assinantes e acessos','Provisão e gestão de contas pelo painel central.','A integrar'],
    ['Pagamentos e planos','Os rascunhos abaixo não são preços publicados nem cobram clientes.','Em preparação'],
-   ['Operação e relatórios','Indicadores de armazenamento separados de vendas, assinaturas e envios reais.','Em integração']
+   ['Operação e relatórios','Indicadores de armazenamento e monitoramento separados de vendas e testes.','Consulta protegida']
   ];
   const statusBox=box('Visão do produto',el('p','muted','Etapas de implementação — não são resultados de monitoramento em tempo real.'));
   for(const [title,desc,status] of states)statusBox.append(add(el('article','item saas-state'),add(el('div'),el('h3','',title),el('p','',desc)),el('span','tag warn',status)));
@@ -270,7 +310,7 @@
   const activeArea=el('div','list'),activeStatus=el('p','notice','Carregando gestão comercial…');
   activeStatus.setAttribute('role','status');
   const activeBox=box('Gestão comercial do Connect',el('p','muted','Configure planos e libere acessos manuais. Nenhuma ação gera cobrança ou registra venda.'),activeStatus,activeArea);
-  main.append(activeBox);
+  main.append(connectMonitorBox(current),activeBox);
   (async()=>{
    try{
     const result=await req('/functions/v1/connect-commercial');if(!current())return;
@@ -288,7 +328,7 @@
   })();
   const plans=box('Planos comerciais',el('p','muted','Defina rascunhos de preço e descrição para análise interna. Eles não liberam acessos, publicam ofertas nem geram cobranças.'));
   const area=el('div','list'),status=el('p','notice','Carregando rascunhos…');status.setAttribute('role','status');add(plans,status,area);
-  main.append(overview,statusBox,plans,box('Próximo passo',el('p','','Ativar a gestão comercial segura e, depois, integrar pagamentos reais.'),el('p','muted','O painel institucional continua sendo a central de gestão. O produto permanece independente.')));
+  main.append(overview,statusBox,plans,box('Próximo passo',el('p','','Concluir homologação de pagamentos e liberação oficial do WhatsApp.'),el('p','muted','O painel institucional continua sendo a central de gestão. O produto permanece independente.')));
   (async()=>{
    try{
     const rows=await req('/rest/v1/sg_saas_plan_drafts?select=id,name,monthly_price,description,archived&product=eq.connect&order=created_at.desc&limit=100');
