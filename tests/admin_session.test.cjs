@@ -1,8 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const code=fs.readFileSync('portal/app.js','utf8'),key='sg-admin-refresh:https://sample.supabase.co';
 class Element{
- constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.textContent='';this.value='';this.attrs={};this.handlers={};}
- append(...c){this.children.push(...c)}replaceChildren(...c){this.children=c}setAttribute(k,v){this.attrs[k]=v}getAttribute(k){return this.attrs[k]}removeAttribute(k){delete this.attrs[k]}addEventListener(e,h){this.handlers[e]=h}focus(){}close(){this.open=false}
+ constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.textContent='';this.value='';this.attrs={};this.handlers={};this.dataset={};this.className='';this.isConnected=true;this.classList={add:c=>this.className+=' '+c};}
+ append(...c){this.children.push(...c)}replaceChildren(...c){this.children=c}setAttribute(k,v){this.attrs[k]=v}getAttribute(k){return this.attrs[k]}removeAttribute(k){delete this.attrs[k]}addEventListener(e,h){this.handlers[e]=h}focus(){}close(){this.open=false}querySelector(tag){return all(this,n=>n.tagName===tag.toUpperCase())[0]}
 }
 const all=(n,fn)=>[...(fn(n)?[n]:[]),...n.children.flatMap(c=>all(c,fn))];
 const tick=()=>new Promise(r=>setImmediate(r));
@@ -35,7 +35,7 @@ test('admin guarda só refresh token, reabre sem senha e rotaciona a credencial'
  const b=setup(a.store,{prefix:'b',hash:'#alertas'});await b.settle();
  assert.ok(b.find('Alertas'));assert.ok(!b.requests.some(r=>r.url.includes('grant_type=password')));
  assert.equal(b.store.get(key),'refresh-b1');assert.equal(JSON.parse(b.requests[0].o.body).refresh_token,'refresh-a1');
- assert.ok(b.find('SoftGestão Admin'));
+ assert.ok(b.find('Central de alertas'));
 });
 test('renova sessão antes de expirar e logout apaga credencial local',async()=>{
  const a=setup();await a.login();a.advance(3600000);a.events.focus();await a.settle();assert.equal(a.store.get(key),'refresh-a2');
@@ -43,7 +43,7 @@ test('renova sessão antes de expirar e logout apaga credencial local',async()=>
  assert.ok(a.find('Entrar'));
 });
 test('falha de internet preserva sessão, retentativa restaura e revogação exige novo login',async()=>{
- const store=new Map([[key,'refresh-existing']]);const a=setup(store,{offline:true});await a.settle();assert.equal(store.get(key),'refresh-existing');assert.ok(a.find('Tentar novamente'));a.online();await a.find('Tentar novamente').handlers.click();await a.settle();assert.ok(a.find('Visão geral de hoje'));
+ const store=new Map([[key,'refresh-existing']]);const a=setup(store,{offline:true});await a.settle();assert.equal(store.get(key),'refresh-existing');assert.ok(a.find('Tentar novamente'));a.online();await a.find('Tentar novamente').handlers.click();await a.settle();assert.ok(a.find('Início'));
  const b=setup(store,{revoked:true});await b.settle();assert.equal(store.size,0);assert.ok(b.find('Entrar'));
 });
 test('papel inválido não abre painel; cliente nunca guarda sessão administrativa',async()=>{
@@ -51,6 +51,6 @@ test('papel inválido não abre painel; cliente nunca guarda sessão administrat
  const b=setup(new Map(),{area:'cliente'});await b.login();assert.equal(b.store.size,0);assert.ok(!b.requests.some(r=>r.url.includes('grant_type=refresh_token')));
 });
 test('alerta de abertura pelo ícone restaura sessão e teste só envia ao endpoint inscrito',async()=>{
- const a=setup(new Map([[key,'existing']]),{hash:'#alertas',push:true});await a.settle();const btn=a.find('Enviar notificação de teste');assert.ok(btn);await btn.handlers.click();await a.settle();
+ const a=setup(new Map([[key,'existing']]),{hash:'#alertas',push:true});await a.settle();await a.find('Configurar notificações').handlers.click();await a.settle();const btn=a.find('Enviar notificação de teste');assert.ok(btn);await btn.handlers.click();await a.settle();
  const sent=a.requests.find(r=>r.url.includes('/admin-alerts')&&JSON.parse(r.o.body).action==='test');assert.deepEqual(JSON.parse(sent.o.body),{action:'test',endpoint:'https://fcm.googleapis.com/fcm/send/test'});assert.ok(a.find('Teste aceito pelo serviço de notificações. Confira a central de notificações do celular.'));
 });
