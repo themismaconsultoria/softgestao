@@ -18,8 +18,8 @@
  const hasBrowser=typeof navigator!=='undefined';
  if(admin&&hasBrowser&&'serviceWorker' in navigator){
   pwaRegistration=navigator.serviceWorker.register('/admin/sw.js',{scope:'/admin/'}).then(()=>navigator.serviceWorker.ready).catch(()=>null);
-  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;if(session&&view==='Alertas')render();});
-  window.addEventListener('appinstalled',()=>{installPrompt=null;if(session&&view==='Alertas')render();});
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;if(session&&view==='Notificações')render();});
+  window.addEventListener('appinstalled',()=>{installPrompt=null;if(session&&view==='Notificações')render();});
   window.addEventListener('hashchange',()=>{if(session&&member?.role==='admin'&&window.location.hash==='#alertas')change('Alertas');});
  }
  let expiryTimer, accessMap=new Map(), accessReady=false;
@@ -33,7 +33,11 @@
  const expiryOf=t=>Date.now()+Math.max(1,Number(t.expires_in)||3600)*1000;
  const withRefreshLock=fn=>hasBrowser&&navigator.locks?.request?navigator.locks.request(sessionKey,fn):fn();
  const tables={clients:'sg_clients',projects:'sg_projects',finance:'sg_finance',tickets:'sg_tickets',tasks:'sg_tasks',leads:'sg_leads',proposals:'sg_proposals',contracts:'sg_contracts',expenses:'sg_expenses',recurring:'sg_recurring'};
- const sections=admin?['Hoje','Alertas','Clientes','Comercial','Propostas','Contratos','Projetos','Financeiro','Mensalidades','Agenda','Documentos','Suporte','Relatórios','Pendências','Produtos SaaS']:['Hoje','Meus projetos','Pagamentos','Documentos','Suporte'];
+ const adminNav=[['Hoje','Início'],['Clientes','Meus clientes'],['Produtos SaaS','Produtos'],['Financeiro','Financeiro'],['Alertas','Alertas'],['Configurações','Configurações']];
+ const sections=admin?adminNav.map(([key])=>key):['Hoje','Meus projetos','Pagamentos','Documentos','Suporte'];
+ const sectionParent={Projetos:'Clientes',Comercial:'Clientes',Propostas:'Clientes',Contratos:'Clientes',Documentos:'Clientes',Suporte:'Clientes',Mensalidades:'Financeiro',Relatórios:'Financeiro',Agenda:'Hoje',Pendências:'Hoje','Connect comercial':'Produtos SaaS','Connect suporte':'Produtos SaaS','Connect diagnóstico':'Produtos SaaS','Connect rascunhos':'Produtos SaaS','Notificações':'Configurações'};
+ const adminTitle={'Hoje':'Início','Clientes':'Meus clientes','Produtos SaaS':'Produtos','Connect comercial':'Clientes e planos','Connect suporte':'Suporte do Connect','Connect diagnóstico':'Diagnóstico do Connect','Connect rascunhos':'Rascunhos de planos','Notificações':'Notificações e aplicativo'};
+ const navTitle=v=>adminTitle[v]||v;
  const clientName=id=>data.clients?.find(x=>x.id===id)?.name||'Cliente';
  const clientOptions=()=>data.clients.filter(x=>x.active).map(x=>[x.id,x.name]);
  const statuses={projects:['Planejado','Em andamento','Aguardando cliente','Concluído'],finance:['A receber','Pago','Cancelado'],tickets:['Aberto','Em atendimento','Resolvido'],tasks:['Pendente','Concluída'],leads:['Novo','Em negociação','Proposta enviada','Ganho','Perdido'],proposals:['Rascunho','Enviada','Aceita','Recusada','Expirada'],contracts:['Em preparação','Aguardando assinatura','Vigente','Encerrado','Cancelado'],expenses:['A pagar','Pago','Cancelado']};
@@ -181,7 +185,7 @@
   add(side,nav,bottom);
   main=el('main','workspace');main.id='main';main.tabIndex=-1;
   dialog=el('dialog');dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault();});add(layout,side,main);add(app,layout,dialog);
-  for(const s of sections){const b=el('button','',s);b.type='button';b.onclick=()=>change(s);nav.append(b);}
+  for(const s of sections){const b=el('button','',admin?navTitle(s):s);b.type='button';b.dataset.section=s;b.onclick=()=>change(s);nav.append(b);}
  }
  function box(title,...children){return add(el('section','box'),el('h2','',title),...children);}
  function metric(title,value,description){return add(el('div','card'),el('small','',title),el('strong','',value),el('small','',description));}
@@ -212,30 +216,94 @@
   if(!admin){
    const my=data.clients[0];return [box('Olá, '+my.name+'!',el('p','muted','Aqui está o que acontece com seu projeto.'),add(el('div','row'),button('Ver meus projetos',()=>change('Meus projetos'),true),button('Solicitar suporte',()=>edit('tickets')))),box('Projetos',list(data.projects,'Ainda não há projetos cadastrados.',x=>item('projects',x))),box('Pagamentos',list(data.finance.filter(x=>x.status==='A receber'),'Nenhum pagamento pendente.',x=>item('finance',x)))];
   }
-  const pending=data.tasks.filter(x=>x.status==='Pendente'),open=data.tickets.filter(x=>x.status!=='Resolvido'),receivables=data.finance.filter(x=>x.status==='A receber'),overdue=receivables.filter(x=>x.due_date<day());
-  const cards=add(el('div','cards'),metric('Clientes ativos',data.clients.filter(x=>x.active).length,'Carteira atual'),metric('Projetos em andamento',data.projects.filter(x=>x.status==='Em andamento').length,'Acompanhe o progresso'),metric('A receber',money(receivables.reduce((s,x)=>s+Number(x.amount),0)),overdue.length+' cobrança(s) vencida(s)'),metric('Suporte em aberto',open.length,'Solicitações a responder'));
-  const urgent=pending.filter(x=>x.priority==='Alta'||(x.due_date&&x.due_date<=day())).sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999'));
-  return [add(el('section','welcome'),add(el('div'),el('p','tag','CENTRAL DE COMANDO'),el('h2','','Sua empresa, em ordem.'),el('p','muted','Comece pelas ações rápidas. Suas prioridades, clientes e valores em uma única tela.')),button('Gerenciar acessos',()=>change('Clientes'),true)),box('Ações rápidas',add(el('div','row'),button('+ Cliente',()=>edit('clients'),true),button('+ Projeto',()=>edit('projects')),button('+ Cobrança',()=>edit('finance')),button('+ Tarefa',()=>edit('tasks')),button('+ Proposta',()=>edit('proposals')),button('Ver pendências',()=>change('Pendências')),button('Alertas e aplicativo',()=>change('Alertas')))),cards,...(accessReady?[chart('Acessos dos clientes',[['Sem acesso',data.clients.filter(x=>x.active&&!accessMap.has(x.id)).length],['Primeiro acesso pendente',data.clients.filter(x=>x.active&&accessMap.get(x.id)?.must_change_password).length],['Liberados',data.clients.filter(x=>x.active&&accessMap.has(x.id)&&!accessMap.get(x.id).must_change_password).length],['Bloqueados',data.clients.filter(x=>!x.active).length]])]:[]),add(el('div','grid'),chart('Situação dos projetos',statuses.projects.map(s=>[s,data.projects.filter(x=>x.status===s).length])),chart('Funil comercial',statuses.leads.map(s=>[s,data.leads.filter(x=>x.status===s).length]))),add(el('div','grid'),chart('Cobranças por situação',statuses.finance.map(s=>[s,data.finance.filter(x=>x.status===s).length])),box('Próximos contatos',list(data.leads.filter(x=>!['Ganho','Perdido'].includes(x.status)&&x.due_date&&x.due_date<=day()),'Nenhum contato pendente para hoje.',x=>item('leads',x)))),box('Prioridades de hoje',list(urgent,'Nenhuma tarefa urgente ou vencida.',x=>item('tasks',x)),list(overdue,'Nenhuma cobrança vencida.',x=>item('finance',x)),list(open,'Nenhum chamado aguardando.',x=>item('tickets',x)))];
+  return simpleHome();
  }
+ // Somente indicadores de negócio, nunca dados de teste misturados a vendas.
+ function simpleCard(title,value,description,fn,kind=''){
+  const b=el('button','card simple-card '+kind);b.type='button';
+  const val=el('strong','',value),desc=el('small','',description);
+  add(b,el('span','simple-label',title),val,desc);b.addEventListener('click',fn);
+  return {node:b,value:val,description:desc};
+ }
+ function simpleHome(){
+  const owner=userId,generation=authGeneration;
+  const paid=data.finance.filter(x=>x.status==='Pago').reduce((n,x)=>n+Number(x.amount||0),0);
+  const clients=data.clients.filter(x=>x.active).length;
+  const today=day();
+  const due=data.finance.filter(x=>x.status==='A receber'&&x.due_date&&x.due_date<today).length;
+  const tickets=data.tickets.filter(x=>x.status!=='Resolvido').length;
+  const tasks=data.tasks.filter(x=>x.status==='Pendente'&&(x.priority==='Alta'||x.due_date&&x.due_date<=today)).length;
+  const local=due+tickets+tasks;
+  const sales=simpleCard('Vendas','—','Serviços pagos: '+money(paid),()=>change('Financeiro'),'sales');
+  const people=simpleCard('Clientes ativos',String(clients),'Clientes de serviços',()=>change('Clientes'),'people');
+  const problems=simpleCard('Problemas',local?String(local):'—','Verificando pendências do Connect…',()=>change('Pendências'),'problems');
+  const alerts=simpleCard('Alertas','—','Consultando novos avisos…',()=>change('Alertas'),'alerts');
+  const cards=add(el('div','cards simple-cards'),sales.node,people.node,problems.node,alerts.node);
+  const state=add(el('section','simple-state'),el('span','simple-status-icon','●'),add(el('div'),el('h2','','Verificando sua empresa…'),el('p','muted','Aguarde a consulta dos indicadores.')));
+  state.setAttribute('role','status');const title=state.querySelector('h2'),detail=state.querySelector('p');
+  const current=()=>view==='Hoje'&&authGeneration===generation&&userId===owner&&!!session&&cards.isConnected;
+  const safeCount=x=>Number.isSafeInteger(x)&&x>=0;
+  const get=async(path)=>req(path);
+  const fetches=[get('/functions/v1/connect-commercial'),get('/functions/v1/connect-overview?monitor=1'),get('/functions/v1/connect-support?status=open'),get('/functions/v1/connect-support?status=in_progress'),alertRequest('status')];
+  const bounded=p=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Consulta demorada')),12000);Promise.resolve(p).then(v=>{clearTimeout(timer);resolve(v)},e=>{clearTimeout(timer);reject(e)})});
+  Promise.allSettled(fetches.map(bounded)).then(results=>{
+   if(!current())return;
+   const value=i=>results[i].status==='fulfilled'?results[i].value:null;
+   const commercial=value(0),mon=value(1),open=value(2),progress=value(3),a=value(4);
+   const bill=commercial?.billing,validSales=bill&&safeCount(bill.approved_orders)&&safeCount(bill.approved_amount_cents);
+   if(validSales){sales.value.textContent=money(bill.approved_amount_cents/100);sales.description.textContent=bill.approved_orders+' compras Connect · bruto confirmado. Serviços pagos: '+money(paid);}
+   else sales.description.textContent='Vendas Connect indisponíveis · Serviços pagos: '+money(paid);
+   if(Array.isArray(commercial?.companies)&&commercial.companies.length<=200){
+    const active=commercial.companies.filter(c=>['paid','manual','trial'].includes(c.status)).length;
+    people.description.textContent='Serviços · Connect: '+(commercial.companies.length===200?'ao menos ':'')+active+' acessos ativos';
+   }
+   const validMonitor=validConnectMonitor(mon);
+   const validTickets=x=>Array.isArray(x?.tickets)&&x.tickets.length<=100;
+   const openOK=validTickets(open),progressOK=validTickets(progress);
+   const payIssues=validMonitor?mon.billing.live_review+mon.billing.live_stuck:0;
+   const supportIssues=(openOK?open.tickets.length:0)+(progressOK?progress.tickets.length:0);
+   const count=local+payIssues+supportIssues,complete=validMonitor&&openOK&&progressOK&&open.tickets.length<100&&progress.tickets.length<100;
+   problems.value.textContent=complete?String(count):count?count+'+':'—';
+   problems.description.textContent=complete?'Pendências de atendimento, cobranças e tarefas':'Consulta parcial · ver pendências';
+   const alertsOK=Array.isArray(a?.alerts)&&a.alerts.every(x=>x&&typeof x.read==='boolean'&&['incident','purchase'].includes(x.kind));
+   const unread=alertsOK?a.alerts.filter(x=>!x.read).length:0;
+   const incidents=alertsOK?a.alerts.filter(x=>!x.read&&x.kind==='incident').length:0;
+   alerts.value.textContent=alertsOK?String(unread):'—';alerts.description.textContent=alertsOK?'Não lidos entre os avisos recentes':'Avisos indisponíveis';
+   if(count||incidents){state.classList.add('attention');title.textContent='Você tem itens para revisar';detail.textContent='Abra Problemas ou Alertas para ver o que precisa de atenção.';}
+   else if(complete&&alertsOK&&validSales&&a.alerts.length<100){const pilotIssue=mon.pilot.failed||mon.pilot.uncertain||mon.pilot.unconfirmed||mon.pilot.conflicting;state.classList.add(pilotIssue?'attention':'ok');title.textContent=pilotIssue?'WhatsApp ainda em homologação':'Tudo em ordem';detail.textContent='Nenhuma pendência comercial nos registros consultados. Envios reais do Connect ainda não estão liberados.';}
+   else{state.classList.add('attention');title.textContent='Alguns dados não puderam ser confirmados';detail.textContent='Atualize os dados para conferir novamente.';}
+  }).catch(()=>{if(current()){title.textContent='Não foi possível verificar todos os indicadores';detail.textContent='Atualize os dados para tentar novamente.';}});
+  return [cards,state];
+ }
+ function fold(title,...children){const d=el('details','simple-fold');d.append(el('summary','',title),add(el('div','fold-content'),...children));return d;}
+ function categoryTools(title,links){return fold(title,add(el('div','row'),...links.map(([name,target])=>button(name,()=>change(target)))));}
+ function settingsView(){
+  main.append(box('Notificações e aplicativo',el('p','muted','Instalação no celular, avisos e teste de notificação.'),button('Configurar notificações',()=>change('Notificações'),true)),box('Minha sessão',el('p','muted','O painel mantém sua sessão neste aparelho quando possível.'),button('Sair da conta',logout)));
+ }
+
  const pages={'Clientes':['clients','Novo cliente','Cadastro e contatos em um só lugar.'],'Projetos':['projects','Novo projeto','Atualize uma vez e o cliente vê o andamento.'],'Comercial':['leads','Novo contato','Leads, propostas e próximas ações.'],'Financeiro':['finance','Nova cobrança','Acompanhe valores e vencimentos, sem duplicar trabalho.'],'Suporte':['tickets','Novo chamado','Solicitações e respostas.'],'Agenda':['tasks','Nova tarefa','Organize os próximos passos.'],'Meus projetos':['projects',null,'Veja os prazos e próximos passos.'],'Pagamentos':['finance',null,'Consulte suas cobranças e pagamentos.'],'Propostas':['proposals','Nova proposta','Crie orçamentos profissionais e gere o PDF sem sair do painel.'],'Contratos':['contracts','Novo contrato','Registre vigências, valores e situação de assinatura.'],'Mensalidades':['recurring','Novo serviço mensal','Gere cobranças mensais sem duplicar o vencimento.'],'Documentos':[null,null,'Compartilhe arquivos com segurança.'],'Relatórios':[null,null,'Veja receitas, despesas e desempenho comercial.'],'Pendências':[null,null,'Prazos e ações que precisam da sua atenção.'],'Produtos SaaS':[null,null,'Gerencie os produtos da SoftGestão em um único lugar.'],'Alertas':[null,null,'Receba avisos de compras e problemas, em qualquer lugar.']};
+ Object.assign(pages,{'Configurações':[null,null,'Somente o essencial para seu acesso.'],'Notificações':[null,null,'Instale e configure os avisos do seu celular.'],'Connect comercial':[null,null,'Vendas, planos e acessos.'],'Connect suporte':[null,null,'Solicitações que precisam de atendimento.'],'Connect diagnóstico':[null,null,'Informações técnicas, somente quando precisar.'],'Connect rascunhos':[null,null,'Planejamento interno de planos.']});
  function setMobileMenu(open){if(!mobileMenu)return;mobileMenu.setAttribute('aria-expanded',String(open));mobileMenu.textContent=open?'✕ Fechar':'☰ Menu';}
  function change(v){view=v;if(admin)setMobileMenu(false);render();main.focus();if(admin&&window.matchMedia?.('(max-width: 920px)').matches)window.scrollTo({top:0,behavior:'instant'});}
  function render(msg=''){
-  main.replaceChildren();Array.from(nav.children).forEach(b=>{if(b.textContent===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-  const row=el('header','top');add(row,add(el('div'),el('p','tag',admin?'GESTÃO SOFTGESTÃO':'SEU ATENDIMENTO'),el('h1','',view==='Hoje'?(admin?'Visão geral de hoje':'Visão geral'):view),el('p','muted',view==='Hoje'?(admin?'Tudo o que importa, em um só lugar.':'Informações atualizadas pela equipe.'):pages[view][2])),button('Atualizar dados',async()=>{if(admin&&['Produtos SaaS','Alertas'].includes(view)){render();return;}try{await reload();render('Dados atualizados.');}catch(e){show(e.message,true);}}));
+  main.replaceChildren();Array.from(nav.children).forEach(b=>{if((admin?b.dataset.section:b.textContent)===(admin?(sectionParent[view]||view):view))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+  const row=el('header','top');add(row,add(el('div'),el('p','tag',admin?'GESTÃO SOFTGESTÃO':'SEU ATENDIMENTO'),el('h1','',admin?navTitle(view):view==='Hoje'?'Visão geral':view),el('p','muted',view==='Hoje'?(admin?'Tudo o que importa, em um só lugar.':'Informações atualizadas pela equipe.'):pages[view][2])),button('Atualizar dados',async()=>{if(admin&&(['Produtos SaaS','Alertas','Notificações','Configurações','Connect comercial','Connect suporte','Connect diagnóstico','Connect rascunhos'].includes(view))){render();return;}try{await reload();render('Dados atualizados.');}catch(e){show(e.message,true);}}));
   notice=el('p','notice',msg);notice.setAttribute('role','status');add(main,row,notice);
-  if(view==='Hoje'){main.append(...today());return;}
+  if(admin&&sectionParent[view])main.append(add(el('div','simple-back'),button('Voltar para '+navTitle(sectionParent[view]),()=>change(sectionParent[view]))));
+  if(view==='Hoje'){main.append(...today());if(admin)main.append(categoryTools('Agenda e outras tarefas',[['Agenda','Agenda'],['Pendências','Pendências']]));return;}
   if(view==='Documentos'){documentsView();return;}
-  if(admin&&view==='Produtos SaaS'){saasView();return;}
-  if(admin&&view==='Alertas'){alertsView();return;}
+  if(admin&&['Produtos SaaS','Connect comercial','Connect suporte','Connect diagnóstico','Connect rascunhos'].includes(view)){saasView();return;}
+  if(admin&&['Alertas','Notificações'].includes(view)){alertsView();return;}
+  if(admin&&view==='Configurações'){settingsView();return;}
   if(admin&&view==='Comercial'){kanban();return;}
   if(admin&&view==='Financeiro'){financeView();return;}
   if(admin&&view==='Relatórios'){reportsView();return;}
   if(admin&&view==='Pendências'){pendingView();return;}
   if(admin&&view==='Agenda'){calendarView();return;}
-  if(admin&&view==='Clientes')main.append(box('Como liberar o painel do cliente',el('p','muted','1. Cadastre nome e e-mail. 2. Clique em Gerenciar acesso e gere a senha inicial. 3. Envie os dados diretamente ao cliente. Ele definirá a própria senha ao entrar.')));
+  if(admin&&view==='Clientes')main.append(fold('Como liberar o painel do cliente',el('p','muted','1. Cadastre nome e e-mail. 2. Clique em Gerenciar acesso e gere a senha inicial. 3. Envie os dados diretamente ao cliente. Ele definirá a própria senha ao entrar.')));
+  if(admin&&view==='Clientes')main.append(categoryTools('Outras ferramentas de clientes',[['Projetos','Projetos'],['Propostas','Propostas'],['Contratos','Contratos'],['Comercial','Comercial'],['Documentos','Documentos'],['Suporte de serviços','Suporte']]));
   const [kind,label]=pages[view];const header=el('div','row');if(label&&(admin||kind==='tickets'))header.append(button('+ '+label,()=>edit(kind),true));
-  const search=el('input','search');search.type='search';search.placeholder='Buscar por nome ou assunto';search.setAttribute('aria-label','Buscar registros');const results=el('div');const draw=()=>{const q=search.value.toLocaleLowerCase('pt-BR');results.replaceChildren(list(data[kind].filter(x=>[x.name,x.title,x.status,admin&&x.client_id?clientName(x.client_id):''].filter(Boolean).join(' ').toLocaleLowerCase('pt-BR').includes(q)),'Nenhum registro encontrado.',x=>item(kind,x)));};search.addEventListener('input',draw);draw();main.append(box('Registros',header,search,results));
+  const search=el('input','search');search.type='search';search.placeholder='Buscar por nome ou assunto';search.setAttribute('aria-label','Buscar registros');const results=el('div');const draw=()=>{const q=search.value.toLocaleLowerCase('pt-BR');results.replaceChildren(list(data[kind].filter(x=>[x.name,x.title,x.status,admin&&x.client_id?clientName(x.client_id):''].filter(Boolean).join(' ').toLocaleLowerCase('pt-BR').includes(q)),'Nenhum registro encontrado.',x=>item(kind,x)));};search.addEventListener('input',draw);draw();main.append(box(admin&&view==='Clientes'?'Meus clientes':'Registros',header,search,results));
  }
 
  const monitorLabels={
@@ -326,11 +394,19 @@
 
  function saasView(){
   if(!admin||member?.role!=='admin'||!session)return;
-  const version=++saasRender, currentSession=session;
-  const current=()=>view==='Produtos SaaS'&&session===currentSession&&saasRender===version;
+  const version=++saasRender, generation=authGeneration, owner=userId, target=view;
+  const current=()=>view===target&&authGeneration===generation&&userId===owner&&!!session&&saasRender===version;
+  const fmt=v=>new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});
   const launch=link('Abrir SoftGestão Connect','https://softgestao-connect.ivoryfluke9.chatgpt.site/');
   launch.className='btn primary';launch.target='_blank';launch.rel='noopener noreferrer';
-  main.append(add(el('section','saas-hero'),add(el('div'),el('p','tag','PRODUTO 01 · SAAS'),el('h2','','SoftGestão Connect'),el('p','muted','Contatos, campanhas e automações em uma experiência guiada.'),el('span','tag','Ambiente privado de desenvolvimento')),launch));
+  if(target==='Produtos SaaS'){
+   main.append(add(el('section','saas-hero'),add(el('div'),el('h2','','SoftGestão Connect'),el('p','muted','WhatsApp e automações em homologação.')),launch),
+    box('Gerenciar Connect',add(el('div','simple-action-grid'),button('Clientes e planos',()=>change('Connect comercial'),true),button('Chamados de suporte',()=>change('Connect suporte')),button('Diagnóstico técnico',()=>change('Connect diagnóstico')))));
+   return;
+  }
+  if(target==='Connect suporte'){main.append(connectSupportBox(current));return;}
+  if(target==='Connect diagnóstico'){main.append(connectMonitorBox(current));}
+  if(target==='Connect diagnóstico'){
   const states=[
    ['Ambiente e dados','Base própria do Connect. Sincronização hospedada ainda em validação.','Em validação'],
    ['Assinantes e acessos','Provisão e gestão de contas pelo painel central.','A integrar'],
@@ -352,28 +428,33 @@
     liveArea.append(add(el('div','cards'),metric('Espaços salvos',d.workspace_count,'Registros no banco do Connect'),metric('Atualizados em 7 dias',d.workspaces_updated_7d,'Espaços com sincronização recente')),el('p','muted','Última sincronização: '+(d.last_sync_at?fmt(d.last_sync_at):'Nenhuma registrada.')));
    }catch{if(current()){liveStatus.textContent='Integração de dados ainda indisponível. Nenhuma métrica foi estimada.';liveArea.replaceChildren();}}
   })();
+  main.append(fold('Informações técnicas adicionais',overview,statusBox));return;
+  }
+  if(target==='Connect comercial'){
   const activeArea=el('div','list'),activeStatus=el('p','notice','Carregando gestão comercial…');
   activeStatus.setAttribute('role','status');
   const activeBox=box('Gestão comercial do Connect',el('p','muted','Configure planos e libere acessos manuais. Nenhuma ação gera cobrança ou registra venda.'),activeStatus,activeArea);
-  main.append(connectSupportBox(current),connectMonitorBox(current),activeBox);
+  main.append(activeBox,categoryTools('Planejamento interno',[['Rascunhos de planos','Connect rascunhos']]));
   (async()=>{
    try{
     const result=await req('/functions/v1/connect-commercial');if(!current())return;
     if(!Array.isArray(result.catalog)||!Array.isArray(result.companies))throw Error('Resposta inválida.');
     activeStatus.textContent='Dados reais do Connect. Acessos manuais não são assinaturas pagas. Compras de teste não entram nos indicadores.';
     if(result.billing){const b=result.billing;activeArea.append(add(el('div','cards'),metric('Compras confirmadas',b.approved_orders,'Pagamentos reais, sem testes'),metric('Valor bruto confirmado',money(b.approved_amount_cents/100),'Não deduz taxas do provedor'),metric('Aguardando pagamento',b.pending_orders,'Pedidos em aberto'),metric('Estornos ou revisão',b.review_orders,'Conferência necessária')));}
-    activeArea.append(el('h3','','Catálogo comercial'));
-    for(const p of result.catalog){activeArea.append(add(el('article','item'),add(el('div'),el('h3','',p.name),el('p','muted',p.priceCents===null?'Preço a definir':money(p.priceCents/100)+' / mês'),el('p','muted',p.contacts+' contatos · '+p.campaigns+' campanhas · '+p.automations+' automações · '+p.deals+' oportunidades · '+p.seats+' pessoas')),button('Configurar',()=>connectCommercialEdit(p,null,result.catalog))));}
-    activeArea.append(el('h3','','Empresas e acessos'));
+    const catalogArea=el('div','list');
+    for(const p of result.catalog){catalogArea.append(add(el('article','item'),add(el('div'),el('h3','',p.name),el('p','muted',p.priceCents===null?'Preço a definir':money(p.priceCents/100)+' / mês'),el('p','muted',p.contacts+' contatos · '+p.campaigns+' campanhas · '+p.automations+' automações · '+p.deals+' oportunidades · '+p.seats+' pessoas')),button('Configurar',()=>connectCommercialEdit(p,null,result.catalog))));}
+    activeArea.append(fold('Planos e preços',catalogArea),el('h3','','Empresas e acessos'));
     if(!result.companies.length)activeArea.append(el('p','empty','Nenhuma empresa cadastrada no Connect.'));
     const labels={development:'Desenvolvimento',trial:'Degustação',manual:'Acesso manual',paid:'Acesso pago',expired:'Expirado',suspended:'Suspenso',canceled:'Cancelado'};
     for(const c of result.companies){const row=add(el('article','item'),add(el('div'),el('h3','',c.name),el('span','tag',labels[c.status]||'Indisponível'),el('p','muted',c.ends_at?'Vencimento: '+fmt(c.ends_at):'Sem acesso comercial atribuído')),button('Gerenciar acesso',()=>connectCommercialEdit(null,c,result.catalog)));activeArea.append(row);}
     if(result.companies.length>=200)activeArea.append(el('p','muted','Exibindo as 200 empresas mais recentes.'));
-   }catch{if(current()){activeStatus.textContent='Gestão comercial aguardando ativação da integração segura. Nenhum dado foi alterado.';activeArea.replaceChildren();}}
+   }catch{if(current()){activeStatus.textContent='Não foi possível consultar a gestão comercial agora. Atualize os dados.';activeArea.replaceChildren();}}
   })();
+  return;
+  }
   const plans=box('Planos comerciais',el('p','muted','Defina rascunhos de preço e descrição para análise interna. Eles não liberam acessos, publicam ofertas nem geram cobranças.'));
   const area=el('div','list'),status=el('p','notice','Carregando rascunhos…');status.setAttribute('role','status');add(plans,status,area);
-  main.append(overview,statusBox,plans,box('Próximo passo',el('p','','Concluir homologação de pagamentos e liberação oficial do WhatsApp.'),el('p','muted','O painel institucional continua sendo a central de gestão. O produto permanece independente.')));
+  main.append(plans);
   (async()=>{
    try{
     const rows=await req('/rest/v1/sg_saas_plan_drafts?select=id,name,monthly_price,description,archived&product=eq.connect&order=created_at.desc&limit=100');
@@ -437,7 +518,7 @@
     const payload={name:name.value.trim(),monthly_price:amount,description:desc.value.trim(),archived:state.value==='true'};
     const result=await req('/rest/v1/sg_saas_plan_drafts'+(record?'?product=eq.connect&id=eq.'+encodeURIComponent(record.id):''),{method:record?'PATCH':'POST',body:record?payload:{product:'connect',...payload},prefer:'return=representation'});
     if(!Array.isArray(result)||result.length!==1)throw new Error('O rascunho não foi salvo. Atualize a página e tente novamente.');
-    if(session===activeSession){dialog.close();if(view==='Produtos SaaS')render('Rascunho salvo. Nenhuma cobrança foi gerada.');}
+    if(session===activeSession){dialog.close();if(view==='Connect rascunhos')render('Rascunho salvo. Nenhuma cobrança foi gerada.');}
    }catch(e){if(session===activeSession)err.textContent=e.message;}finally{saving=false;save.disabled=false;cancel.disabled=false;}
   });
   dialog.showModal();name.focus();
@@ -453,7 +534,8 @@
  function alertsView(){
   if(!admin||member?.role!=='admin'||!session)return;
   const generation=++alertsRender,activeSession=session;
-  const current=()=>generation===alertsRender&&activeSession===session&&view==='Alertas';
+  const target=view,auth=authGeneration,owner=userId;
+  const current=()=>generation===alertsRender&&authGeneration===auth&&userId===owner&&!!session&&view===target;
   const install=button(standalone()?'Aplicativo instalado':'Instalar no celular',async()=>{
    if(installPrompt){const prompt=installPrompt;installPrompt=null;await prompt.prompt();if(current())render();return;}
    instructions.textContent='Android: menu do Chrome → Instalar aplicativo ou Adicionar à tela inicial. iPhone: Safari → Compartilhar → Adicionar à Tela de Início. Depois abra o ícone e entre na sua conta.';
@@ -464,10 +546,10 @@
   const controls=el('div','alert-controls'),deviceStatus=el('p','notice','Verificando disponibilidade de notificações…');deviceStatus.setAttribute('role','status');
   const device=box('Notificações neste aparelho',el('p','muted','Compras confirmadas e problemas operacionais. A tela bloqueada mostra apenas o tipo do alerta; abra o painel para ver detalhes.'),deviceStatus,controls);
   const history=el('div','list'),historyStatus=el('p','notice','Carregando alertas…');historyStatus.setAttribute('role','status');
-  main.append(hero,device,box('Central de alertas',historyStatus,history));
+  if(target==='Notificações')main.append(hero,device);else main.append(box('Central de alertas',historyStatus,history),button('Configurar notificações',()=>change('Notificações')));
   (async()=>{
    try{
-    const registration=pwaRegistration?await pwaRegistration:null;
+    const registration=target==='Notificações'&&pwaRegistration?await pwaRegistration:null;
     const supported=!!(registration?.pushManager&&typeof Notification!=='undefined');
     const subscription=supported?await registration.pushManager.getSubscription():null;
     const data=await alertRequest('status',subscription?{endpoint:subscription.endpoint}:{});
@@ -476,11 +558,16 @@
     historyStatus.textContent=data.alerts.length?'':'Nenhum alerta registrado.';
     const unread=data.alerts.filter(x=>!x.read).length;
     if(unread)history.append(el('p','alert-unread',unread+' alerta(s) não lido(s) entre os registros recentes.'));
-    for(const a of data.alerts){
+    const readHistory=el('div','list'),more=el('div','list');let visibleUnread=0;
+    const ordered=[...data.alerts].sort((a,b)=>Number(a.read)-Number(b.read)||Number(b.kind==='incident')-Number(a.kind==='incident'));
+    for(const a of ordered){
      const item=add(el('article','item alert-item '+(a.kind==='incident'?'incident ':'')+(a.read?'read':'')),add(el('div'),el('span','tag',a.kind==='purchase'?'Compra confirmada':'Problema operacional'),el('span','tag',a.read?'Lido':'Novo'),el('h3','',a.title),el('p','',a.detail),el('p','muted',a.source+' · '+new Date(a.created_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}))));
      if(!a.read)item.append(button('Marcar como lido',async()=>{try{await alertRequest('read',{id:a.id});if(current())render();}catch(e){if(current())historyStatus.textContent=e.message;}}));
-     history.append(item);
+     (a.read?readHistory:visibleUnread++<6?history:more).append(item);
     }
+    if(more.children.length)history.append(fold('Outros alertas novos ('+more.children.length+')',more));
+    if(readHistory.children.length)history.append(fold('Histórico de alertas lidos ('+readHistory.children.length+')',readHistory));
+    if(target==='Alertas')return;
     if(!supported){deviceStatus.textContent='Este navegador não disponibiliza notificações neste modo. No iPhone, instale o painel na tela inicial antes de ativar.';return;}
     if(!data.configured){deviceStatus.textContent='O envio de notificações ainda aguarda configuração no servidor. A central de alertas funciona independentemente.';return;}
     const enabled=!!subscription&&!!data.device_registered&&Notification.permission==='granted';
@@ -578,7 +665,7 @@
   return add(el('div','cards'),metric('Recebido',money(income),'Registros pagos'),metric('Despesas pagas',money(expense),'Registros pagos'),metric('Saldo registrado',money(income-expense),'Recebido menos despesas pagas'),metric('A receber',money(sum(data.finance.filter(x=>x.status==='A receber'))),'Cobranças pendentes'));
  }
  function financeView(){
-  main.append(financialMetrics(),box('Receitas e cobranças',button('+ Nova cobrança',()=>edit('finance'),true),list(data.finance,'Nenhuma cobrança registrada.',x=>item('finance',x))),box('Despesas',button('+ Nova despesa',()=>edit('expenses'),true),list(data.expenses,'Nenhuma despesa cadastrada.',x=>item('expenses',x))));
+  main.append(financialMetrics(),categoryTools('Outras ferramentas financeiras',[['Mensalidades','Mensalidades'],['Relatórios','Relatórios']]),box('Vendas dos produtos',el('p','muted','Compras reais e valores confirmados do Connect.'),button('Consultar vendas do Connect',()=>change('Connect comercial'),true)),box('Receitas e cobranças de serviços',button('+ Nova cobrança',()=>edit('finance'),true),list(data.finance,'Nenhuma cobrança registrada.',x=>item('finance',x))),fold('Despesas',button('+ Nova despesa',()=>edit('expenses'),true),list(data.expenses,'Nenhuma despesa cadastrada.',x=>item('expenses',x))) );
  }
  function valueChart(title,rows){const b=box(title),max=Math.max(1,...rows.map(x=>x[1]));for(const [label,value] of rows){const bar=el('progress');bar.value=value;bar.max=max;bar.setAttribute('aria-label',label+': '+money(value));b.append(add(el('div','value-chart'),el('span','',label),bar,el('strong','',money(value))));}return b;}
  function reportsView(){
@@ -601,7 +688,7 @@
  }
  function pendingView(){
   const today=day(),limit=new Date(Date.now()+7*86400000).toISOString().slice(0,10);const due=agendaEntries().filter(a=>a.day<=limit);
-  main.append(box('Vencidos ou para os próximos 7 dias',list(due,'Tudo em dia!',e=>add(el('article','item'),add(el('div'),el('h3','',e.x.title||e.x.name),info('Data',date(e.day)),el('span','tag '+(e.day<today?'bad':'warn'),e.day<today?'Vencido':e.label)),button('Resolver',()=>edit(e.kind,e.x))))),box('Chamados aguardando',list(data.tickets.filter(x=>x.status!=='Resolvido'),'Nenhum chamado.',x=>item('tickets',x))),box('Acessos pendentes',list(data.clients.filter(x=>x.active&&accessReady&&accessMap.get(x.id)?.must_change_password),'Sem primeiros acessos pendentes.',x=>item('clients',x))));
+  main.append(box('Problemas do Connect',add(el('div','row'),button('Chamados de suporte',()=>change('Connect suporte')),button('Diagnóstico',()=>change('Connect diagnóstico')),button('Alertas',()=>change('Alertas')))),box('Vencidos ou para os próximos 7 dias',list(due,'Tudo em dia!',e=>add(el('article','item'),add(el('div'),el('h3','',e.x.title||e.x.name),info('Data',date(e.day)),el('span','tag '+(e.day<today?'bad':'warn'),e.day<today?'Vencido':e.label)),button('Resolver',()=>edit(e.kind,e.x))))),box('Chamados aguardando',list(data.tickets.filter(x=>x.status!=='Resolvido'),'Nenhum chamado.',x=>item('tickets',x))),box('Acessos pendentes',list(data.clients.filter(x=>x.active&&accessReady&&accessMap.get(x.id)?.must_change_password),'Sem primeiros acessos pendentes.',x=>item('clients',x))));
  }
  function previewClient(client){
   dialog.replaceChildren();const title=el('h2','','Prévia de '+client.name);title.id='preview-title';dialog.setAttribute('aria-labelledby',title.id);
@@ -674,3 +761,4 @@
  }
  if(admin&&valid&&loadRefresh())restoreSession();else login();
 })();
+
