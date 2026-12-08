@@ -86,3 +86,46 @@ body[data-area=admin] dialog :is(h2,p,.field){overflow-wrap:anywhere}
  body[data-area=admin] .cards{grid-template-columns:minmax(0,1fr)}
  body[data-area=admin] .workspace{padding-left:10px;padding-right:10px}
 }
+
+
+/* Painel administrativo enxuto — estilos exclusivos do admin. */
+body[data-area=admin] .simple-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:18px}
+body[data-area=admin] .simple-card{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;min-height:150px;text-align:left;color:var(--text);font:inherit;box-shadow:0 3px 14px #0002;border-top:4px solid #ffb449;transition:border-color .15s,background .15s}
+body[data-area=admin] .simple-card:hover{background:#242528;border-color:var(--gold)}
+body[data-area=admin] .simple-card.people{border-top-color:#7de8ac}
+body[data-area=admin] .simple-card.problems{border-top-color:#ff736c}
+body[data-area=admin] .simple-card.alerts{border-top-color:#ffce65}
+body[data-area=admin] .simple-label{font-weight:750;font-size:1rem}
+body[data-area=admin] .simple-card strong{font-size:clamp(2rem,5vw,2.8rem);font-weight:800;line-height:1.12;margin:12px 0 8px}
+body[data-area=admin] .simple-card small{font-size:.9rem;line-height:1.45;text-align:left}
+body[data-area=admin] .simple-state{display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-radius:var(--radius);padding:18px;background:var(--panel);margin-bottom:18px}
+body[data-area=admin] .simple-status-icon{font-size:1.5rem;color:var(--muted);flex:none}
+body[data-area=admin] .simple-state.ok{border-color:#47735b;background:#14281e}
+body[data-area=admin] .simple-state.ok .simple-status-icon{color:#7de8ac}
+body[data-area=admin] .simple-state.attention{border-color:#a0753a;background:#2c2318}
+body[data-area=admin] .simple-state.attention .simple-status-icon{color:#ffd078}
+body[data-area=admin] .simple-state h2{font-size:1.1rem;margin:0 0 3px}
+body[data-area=admin] .simple-state p{margin:0}
+body[data-area=admin] .simple-fold{border:1px solid var(--line);border-radius:12px;background:var(--panel);margin:0 0 16px;overflow:hidden}
+body[data-area=admin] .simple-fold summary{cursor:pointer;min-height:48px;padding:13px 16px;font-weight:700;color:var(--text)}
+body[data-area=admin] .simple-fold summary:focus-visible{outline:3px solid var(--gold);outline-offset:-4px}
+body[data-area=admin] .simple-fold[open] summary{border-bottom:1px solid var(--line)}
+body[data-area=admin] .fold-content{padding:14px;min-width:0}
+body[data-area=admin] .fold-content .row{margin-bottom:0}
+body[data-area=admin] .simple-back{margin-bottom:16px}
+body[data-area=admin] .simple-action-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+body[data-area=admin] .simple-action-grid .btn{min-height:54px}
+@media screen and (max-width:600px){
+ body[data-area=admin] .simple-cards{gap:10px}
+ body[data-area=admin] .simple-card{min-height:148px;padding:13px}
+ body[data-area=admin] .simple-card strong{font-size:clamp(1.7rem,8vw,2.15rem)}
+ body[data-area=admin] .simple-card small{font-size:.82rem}
+ body[data-area=admin] .simple-label{font-size:.94rem}
+ body[data-area=admin] .simple-state{padding:14px;gap:10px;align-items:flex-start}
+ body[data-area=admin] .simple-state p{font-size:.9rem}
+ body[data-area=admin] .simple-action-grid{grid-template-columns:minmax(0,1fr)}
+ body[data-area=admin] .simple-back .btn{width:100%}
+}
+@media screen and (max-width:350px){body[data-area=admin] .simple-cards{grid-template-columns:minmax(0,1fr)}}
+body[data-area=admin] .simple-card.sales strong{font-size:clamp(1.65rem,4vw,2.65rem)}
+@media screen and (max-width:600px){body[data-area=admin] .simple-card.sales strong{font-size:clamp(1.15rem,5.3vw,1.85rem)}}
